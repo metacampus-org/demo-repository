@@ -16,6 +16,65 @@
 - **Status:** ✅ RESOLVED - Updated January 7, 2026
 - **Verification:** Run `npm audit` and `npm ls ws` to confirm secure versions
 
-## Known Vulnerabilities
+### Unauthenticated Storage Endpoints - RESOLVED ✅ (Phase 1 – Oct 2026)
 
-*No active vulnerabilities at this time.*
+- **Severity:** Critical
+- **Files:** `app/api/storage/save/route.ts`, `app/api/storage/load/route.ts`
+- **Impact:** Any external caller could read/write arbitrary JSON to the server filesystem.
+- **Resolution Applied:**
+  - Both endpoints now require header `x-metacampus-internal-key` matching the `STORAGE_INTERNAL_KEY` environment variable.
+  - Completely disabled in production (`NODE_ENV=production`) unless the key is set.
+  - Localhost-only fallback when no key is configured (dev only).
+  - 2 MB payload size limit on writes.
+- **Status:** ✅ RESOLVED – 2026-10-14
+- **Action still required:** Set a strong random `STORAGE_INTERNAL_KEY` in every environment that needs the endpoints. Prefer the SQLite service for production data.
+
+## Known / Open Risks (Phase 1 remaining)
+
+### 1. Super-Admin Wallet Management (High)
+
+- Super-admin identity is currently determined by the public env var `NEXT_PUBLIC_SUPER_ADMIN_WALLET`.
+- Issue #9 notes the original admin wallet was hardcoded and keys were not backed up.
+- **Required actions:**
+  1. Confirm the private key corresponding to the current super-admin address is stored offline (cold storage / hardware wallet).
+  2. Rotate if there is any doubt the key has ever been committed or shared.
+  3. Move the authoritative check to the on-chain global state (already partially implemented via `algorandClient.getSuperAdminAddress()`).
+  4. Document recovery procedure in this file once rotation is complete.
+
+### 2. Client-Exposed Configuration (Medium)
+
+- Several values are still under the `NEXT_PUBLIC_*` prefix (algod/indexer URLs, tokens, app ID, super-admin wallet).
+- Tokens that belong only on the server should be moved to non-public env vars.
+- See `lib/env-validation.ts` for the current list.
+
+### 3. Missing Rate Limiting (Medium)
+
+- No global or per-route rate limiting yet.
+- Recommended: add Next.js middleware + `@upstash/ratelimit` (or equivalent) on all `/api/*` routes.
+
+### 4. SQLite File DB (Medium)
+
+- Suitable for single-instance demo only. Concurrent writes and multi-container deploys are unsafe.
+- Tracked in Issue #12 (PostgreSQL migration).
+
+## Verification Commands
+
+```bash
+# Confirm ws override
+npm ls ws
+npm audit
+
+# Confirm storage endpoints reject unauthenticated calls
+curl -X POST http://localhost:3000/api/storage/save -H "Content-Type: application/json" -d '{}'
+# Expect 401 / 403
+
+# With key (dev)
+curl -X POST http://localhost:3000/api/storage/save \
+  -H "Content-Type: application/json" \
+  -H "x-metacampus-internal-key: $STORAGE_INTERNAL_KEY" \
+  -d '{"test":true}'
+```
+
+## Contact
+
+See `SECURITY.md` for the vulnerability reporting process.
