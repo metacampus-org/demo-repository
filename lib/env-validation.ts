@@ -12,7 +12,7 @@ interface EnvValidationResult {
 }
 
 /**
- * Validates all required environment variables for MetaCAMPUS
+ * Validates all required environment variables for metaCAMPUS
  */
 export function validateEnvironment(): EnvValidationResult {
   const errors: string[] = [];
