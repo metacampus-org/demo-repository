@@ -6,127 +6,114 @@
 
 - **Advisory:** [GHSA-3h5v-q93c-6h6q](https://github.com/advisories/GHSA-3h5v-q93c-6h6q)
 - **Severity:** High
-- **Affected Package:** `ws` (versions >=8.0.0, excluding patched versions 8.17.1 and 8.18.0)
-- **Transitive Dependencies:** `@walletconnect/socket-transport`, `@walletconnect/core`, `@walletconnect/client`, `@blockshake/defly-connect`, `@perawallet/connect`
-- **Impact:** Attackers may cause a Denial of Service by sending requests with many HTTP headers.
-- **Resolution Applied:** 
-  - Added npm overrides to force `ws` version >=8.17.1
-  - All ws instances now running secure version 8.19.0
-  - Verified with npm audit: 0 vulnerabilities found
-- **Status:** ✅ RESOLVED - Updated January 7, 2026
-- **Verification:** Run `npm audit` and `npm ls ws` to confirm secure versions
+- **Resolution:** npm overrides force `ws` >= 8.17.1
+- **Status:** ✅ RESOLVED
 
-### Unauthenticated Storage Endpoints - RESOLVED ✅ (Phase 1 – Oct 2026)
+### Unauthenticated Storage Endpoints - RESOLVED ✅ (Phase 1)
 
-- **Severity:** Critical
-- **Files:** `app/api/storage/save/route.ts`, `app/api/storage/load/route.ts`
-- **Impact:** Any external caller could read/write arbitrary JSON to the server filesystem.
-- **Resolution Applied:**
-  - Both endpoints now require header `x-metacampus-internal-key` matching the `STORAGE_INTERNAL_KEY` environment variable.
-  - Completely disabled in production (`NODE_ENV=production`) unless the key is set.
-  - Localhost-only fallback when no key is configured (dev only).
-  - 2 MB payload size limit on writes.
+- **Files:** `app/api/storage/save|load/route.ts`
+- **Resolution:** Require `x-metacampus-internal-key` / `STORAGE_INTERNAL_KEY`; disabled in production without key; 2 MB limit
 - **Status:** ✅ RESOLVED – 2026-10-14
-- **Action still required:** Set a strong random `STORAGE_INTERNAL_KEY` in every environment that needs the endpoints. Prefer the SQLite service for production data.
 
-### Open University Signup List - RESOLVED ✅ (Phase 2 – Oct 2026)
+### Open University Signup List - RESOLVED ✅ (Phase 2)
 
-- **Severity:** High
 - **File:** `app/api/university-signups/route.ts`
-- **Impact:** Anyone could enumerate pending/approved university signup requests (PII: emails, institution names, wallet addresses).
-- **Resolution Applied:**
-  - Route now uses `requireSuperAdmin()` from `lib/server-auth.ts`.
-  - Caller must supply a wallet address (header `x-wallet-address` preferred) that matches the on-chain super-admin.
-  - Optional signed-challenge enforcement via `REQUIRE_SIGNED_CHALLENGE=true`.
+- **Resolution:** `requireSuperAdmin()` + optional signed challenge
 - **Status:** ✅ RESOLVED – 2026-10-14
-- **Client impact:** Super-admin dashboard must send `x-wallet-address` when fetching signups.
 
-## Phase 2 Progress (Server-Side Authorization)
+### Missing Rate Limiting - RESOLVED ✅ (Phase 2)
+
+- **Files:** `lib/rate-limit.ts`, `middleware.ts`
+- **Resolution:** In-memory sliding window — 60 req/min general API, 20 req/min privileged routes
+- **Note:** Single-instance only. For multi-instance production use Redis / Upstash.
+- **Status:** ✅ RESOLVED (demo-grade) – 2026-10-14
+
+### Wallet Auth Challenge / Session Tokens - FOUNDATION ✅ (Phase 2 / Issue #8)
+
+- **Files:** `app/api/auth/challenge/route.ts`, `lib/server-auth.ts`
+- **Flow:**
+  1. `GET /api/auth/challenge` → `{ nonce, message: "metaCAMPUS:auth:<nonce>" }`
+  2. Client signs `message` with Algorand wallet
+  3. `POST /api/auth/challenge` `{ address, nonce, signature }` → `{ token }` (HMAC session, default 1h)
+  4. Subsequent API calls: `Authorization: Bearer <token>`
+- **Env:** `AUTH_SESSION_SECRET` (required in production), `AUTH_SESSION_TTL_SEC` (optional), `REQUIRE_SIGNED_CHALLENGE=true` to enforce
+- **Status:** ✅ Foundation landed – client signing UX still needed for full enforcement
+
+## Phase 2 Status Summary
 
 | Item | Status |
 |------|--------|
-| Shared auth helpers (`lib/server-auth.ts`) | ✅ Done |
-| Protect `GET /api/university-signups` | ✅ Done |
-| `approve-university` / `reject-university` on-chain super-admin check | ✅ Already present |
-| `update-transcript` university role + tx verification | ✅ Already present |
-| Signed challenge (wallet signature → nonce) enforcement | 🟡 Scaffolded; set `REQUIRE_SIGNED_CHALLENGE=true` when client signs |
-| Short-lived JWT / session after signature | ⬜ Not started (Issue #8) |
-| Rate limiting on `/api/*` | ⬜ Not started |
+| Shared auth helpers | ✅ |
+| Protect university-signups list | ✅ |
+| approve/reject/update-transcript on-chain checks | ✅ (pre-existing) |
+| Rate limiting on `/api/*` | ✅ (in-memory) |
+| Nonce challenge + session token endpoint | ✅ |
+| Bearer token accepted by server-auth | ✅ |
+| Client signs challenge (Pera UX) | ⬜ Client work |
+| Enforce `REQUIRE_SIGNED_CHALLENGE` | ⬜ After client ready |
+| Multi-instance rate limit (Redis) | ⬜ Production hardening |
+| Admin wallet rotation (ops) | ⬜ See procedure below |
 
-### How to call protected routes from the client
+## Super-Admin Wallet Rotation Procedure
 
-```ts
-// Example: fetch university signups as super admin
-const res = await fetch('/api/university-signups?status=pending', {
-  headers: {
-    'x-wallet-address': accountAddress, // from Pera / wallet context
-    // When REQUIRE_SIGNED_CHALLENGE=true also send:
-    // 'x-wallet-nonce': nonce,
-    // 'x-wallet-signature': base64Signature,
-  },
-})
-```
+> **Do this if the current super-admin key may have been exposed, was ever committed, or lacks offline backup.**
 
-## Known / Open Risks
+1. **Generate a new Algorand account** offline (hardware wallet or air-gapped `goal account new`).
+2. **Fund** the new address with enough ALGO for opt-in + admin transactions.
+3. **Update on-chain super-admin** (contract global state) via the existing admin transition path, if the contract supports it. Otherwise redeploy with the new creator and migrate app ID.
+4. **Update env** (never commit):
+   ```bash
+   NEXT_PUBLIC_SUPER_ADMIN_WALLET=<new_58_char_address>
+   # Prefer on-chain getSuperAdminAddress() as source of truth going forward
+   ```
+5. **Store the private key** in cold storage / hardware wallet only. Document recovery location for the SCRUM lead.
+6. **Revoke old key** access: ensure it cannot sign; mark old address in this file as retired with date.
+7. **Verify:**
+   ```bash
+   curl -s http://localhost:3000/api/university-signups \
+     -H "x-wallet-address: <new_address>"
+   # Expect 200 only if new address is on-chain super admin
+   ```
+8. Record completion date and operator initials below.
 
-### 1. Super-Admin Wallet Management (High)
+| Date | Operator | Old address (prefix) | New address (prefix) | Notes |
+|------|----------|----------------------|----------------------|-------|
+| _pending_ | | | | |
 
-- Super-admin identity is currently determined by the public env var `NEXT_PUBLIC_SUPER_ADMIN_WALLET` **and** on-chain global state (`getSuperAdminAddress()`).
-- Issue #9 notes the original admin wallet was hardcoded and keys were not backed up.
-- **Required actions:**
-  1. Confirm the private key corresponding to the current super-admin address is stored offline (cold storage / hardware wallet).
-  2. Rotate if there is any doubt the key has ever been committed or shared.
-  3. Prefer the on-chain global state as the single source of truth (already used by approve/reject and the new server-auth helpers).
-  4. Document recovery procedure in this file once rotation is complete.
+## Remaining Medium Risks
 
-### 2. Client-Exposed Configuration (Medium)
+### Client-Exposed Configuration
+- Move server-only tokens off `NEXT_PUBLIC_*` (see `lib/env-validation.ts`).
 
-- Several values are still under the `NEXT_PUBLIC_*` prefix (algod/indexer URLs, tokens, app ID, super-admin wallet).
-- Tokens that belong only on the server should be moved to non-public env vars.
-- See `lib/env-validation.ts` for the current list.
+### SQLite File DB
+- Demo only. Tracked in Issue #12 (PostgreSQL).
 
-### 3. Missing Rate Limiting (Medium)
-
-- No global or per-route rate limiting yet.
-- Recommended: add Next.js middleware + `@upstash/ratelimit` (or equivalent) on all `/api/*` routes.
-
-### 4. SQLite File DB (Medium)
-
-- Suitable for single-instance demo only. Concurrent writes and multi-container deploys are unsafe.
-- Tracked in Issue #12 (PostgreSQL migration).
-
-### 5. Proof of Wallet Ownership (Medium → High for production)
-
-- Current checks trust a client-supplied address string + on-chain role lookup.
-- A fully unauthenticated attacker who knows the super-admin address cannot call privileged routes unless they also control that key for on-chain actions, but listing endpoints only need the address string.
-- Mitigation path: enable `REQUIRE_SIGNED_CHALLENGE=true` once the client signs `metaCAMPUS:auth:${nonce}` and complete ed25519 verification in `lib/server-auth.ts`.
+### Proof of Wallet Ownership
+- Address-string + on-chain role is in place.
+- Full cryptographic ownership is available via `/api/auth/challenge`; enable `REQUIRE_SIGNED_CHALLENGE=true` once the client signs challenges.
 
 ## Verification Commands
 
 ```bash
-# Confirm ws override
-npm ls ws
-npm audit
+npm ls ws && npm audit
 
-# Confirm storage endpoints reject unauthenticated calls
-curl -X POST http://localhost:3000/api/storage/save -H "Content-Type: application/json" -d '{}'
-# Expect 401 / 403
+# Storage locked
+curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:3000/api/storage/save -H "Content-Type: application/json" -d '{}'
+# Expect 401
 
-# Confirm university-signups requires super admin
-curl http://localhost:3000/api/university-signups
-# Expect 401 (missing wallet)
+# Signups locked
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3000/api/university-signups
+# Expect 401
 
-curl http://localhost:3000/api/university-signups \
-  -H "x-wallet-address: SOME_NON_ADMIN_ADDRESS_58_CHARS"
-# Expect 403
+# Challenge flow
+curl -s http://localhost:3000/api/auth/challenge | jq .
+# Expect { success, nonce, message }
 
-# With key (dev) for storage
-curl -X POST http://localhost:3000/api/storage/save \
-  -H "Content-Type: application/json" \
-  -H "x-metacampus-internal-key: $STORAGE_INTERNAL_KEY" \
-  -d '{"test":true}'
+# Rate limit (optional stress)
+for i in $(seq 1 25); do curl -s -o /dev/null -w "%{http_code} " http://localhost:3000/api/university-signups; done; echo
+# Eventually 429
 ```
 
 ## Contact
 
-See `SECURITY.md` for the vulnerability reporting process.
+See `SECURITY.md` for vulnerability reporting.
