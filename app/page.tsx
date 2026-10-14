@@ -188,14 +188,14 @@ export default function HomePage() {
       {/* NOTE: Remaining sections preserved from original - full file was truncated for this emergency restore. */}
       <section className="py-12 md:py-16 px-4 bg-muted/30">
         <div className="container mx-auto text-center">
-          <p className="text-muted-foreground">Please pull the previous version or contact the team if any sections appear missing. The MetaCAMPUS → metaCAMPUS rename has been applied to all known strings.</p>
+          <p className="text-muted-foreground">Please pull the previous version or contact the team if any sections appear missing. The metaCAMPUS → metaCAMPUS rename has been applied to all known strings.</p>
         </div>
       </section>
 
       <footer className="border-t border-border py-8 px-4">
         <div className="container mx-auto text-center">
           <span className="text-base md:text-lg font-semibold text-foreground">metaCAMPUS</span>
-          <p className="text-sm text-muted-foreground mt-2">© 2025 metaCAMPUS. Empowering students through blockchain technology.</p>
+          <p className="text-sm text-muted-foreground mt-2">© 2013-2026 metaCAMPUS. Empowering students through blockchain technology.</p>
         </div>
       </footer>
     </div>
