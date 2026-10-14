@@ -1,46 +1,92 @@
-**Demo Repository**
+# metaCAMPUS — Demo Repository
 
-**Purpose**
-This is a private repository created to faciliate internal development work related with going-to-market with the metaCAMPUS MOOA platfrom as determined by the metaCAMPUS DAO. We have a lot of work to do. Generally speaking, for demonstration and development purposes we have simulated a multi-tenant architecture that will use the same development pipeline via a single host (AWS) that can be rapidly repurposed and redeployed within dedicated VPC environments depending on client-specific needs.
+**Purpose**  
+Private reference implementation for metaCAMPUS: decentralized academic credentials and transcripts on Algorand. This repo is the **working demo / pilot sandbox**, not the entire product surface and not a commitment to a single hosted multi-tenant platform.
 
-We will be using a ringed deployment **(eat your own dog food)** model for future releases as the project gains traction and new clients and releases are added.
+---
 
-**System Architecture** **(for details: contact Alfred Armendariz, metaCAMPUS SVP alfred@metacampus.org)**
+## Architecture (current)
 
-The solution architecture will be made up of multiple microservice containers communicating via REST within a single EKS/ECS to include:
+metaCAMPUS is **not** one monolithic web delivery. Hosted builds and deploys run as **multiple Vercel projects** (and, where needed, separate infra). How any institution elects to deploy is **case by case**.
 
-1. metaCAMPUS EQ2 Smart Contract Application
-2. metaCAMPUS EQ2 Derivative Tokenomics Application
-3. Key Management System (Intermezzo)
-4. Pawn Server - Algorand API (Intermezzo)
-5. Authentication Service
+| Layer | Role | Typical deploy |
+|--------|------|----------------|
+| **Marketing** (`metacampus-org/metacampus-on-algorand`) | Story, trust, navigation | Separate Vercel project |
+| **Reference app** (this repo) | Demo, pilot sandbox, eat-your-own-dogfood | Separate Vercel project |
+| **Institution sandboxes** | Per-university / registrar instances | Their choice: fork, white-label, or own cloud |
+| **On-chain** | Badges, transcript hashes, roles | Algorand — shared truth, independent of any web host |
 
-## **For institutional clients intending to participate in EQ2 DAO Governance** an Alogrand Virtual Machine (AVM) Algod Node 4.3.0 or latest running in-spec Algod Node will be required (this is not a microservice).
+Without a paying pilot customer, **paid platform plans and a single shared web infra stack are not justified**. University administrators will often prefer to **build and run their own sandboxes**. That is expected.
 
-## **Open Source Intent**
-This repository will remain "metaCAMPUS Open Source" in order to alpha release the architectural components above with an MIT attribution license that will be made available for Algorand Testnet Pilot Customers for a period of no longer than three months before releasing the ability to go-live on Algorand main-net.
+### Where the value is
 
-## **Developer Wiki**
-| Developer   |  Username    |
-| ----------- | ------------ |
-|Charles      | charles      |
-|Rohan        | rohans       |
-|Tyler        | tyler.rosa   |
-|George       | george       |
+The durable product is **what is in the badge** — not the marketing site and not a particular admin UI.
 
-## Checking out Git Branches
-Proper check-out of a dev branch means that the developer will label it with their username so that the leadership team can track the work being done and we don't get lost context switching between branches - the team needs to be on the same page internally.
+- Branded token prices can move with any marketplace.
+- The **business model is credential issuance** (issuance events), not hosting everyone’s frontend.
+- Illustrative fee sketch (not a live price list): on the order of **$2 bachelor’s / $5 master’s / $10 doctoral** per issuance path, subject to pilot terms and on-chain fee hooks (e.g. x402 / USDC).
 
-**For example: if George checks out a branch it is his branch to work on for the duration of this project and it should be named metacampus-george**
-George should not be making additional branches named after whatever comes to his mind in the middle of the night after drinking too much coffee. Nobody from the leadership team is going to go branch by branch to identify what George is working on and why George is not where the tip of a branch is etc. This is exhausting!
+Web apps (this demo, marketing, future issuer tools) are **clients** of an issuance contract: schema, mint authority (university role), verification without trusting a single host, and optional fee collection.
 
-Each time the team meets we are going to be speaking to the granularity of each commit and individual contribution in a SCRUM model before anything gets merged into the master branch and there will be multiple checks and balances before your code ever makes it into the alpha release that will be made public. Charles "Chuck" will be your SCRUM lead after an initial trial period.
+### Related components (ecosystem)
 
-## Accessing the Environment
-We have created a test environment for developers to build, test and learn on Dev-3 and Dev-4 before code is merged and pushed to production in the demo environment. Anything that is working for you locally needs to be merged with, tested and approved by the Product Manager(Charles) and at least one member of the leadership team(SVP, Managing Partner or Governor) before anything is deployed to either of the development environments.
+Not all of these live in this repository; they describe the wider stack:
 
-You can use PuTTY or OpenSSH as appropriate and use the keys provided to gain access to each of these servers. Please reach out to info@metacampus.org if you do not have and require a key or experience any issues. Please do not share these keys with anyone and please store them in a "cold" environment that is not easily accessible by the internet like an external drive.
+1. metaCAMPUS EQ2 smart-contract application (roles, university assignment)
+2. Credential / badge semantics (schema, hash, ASA / ARC paths)
+3. Key management and node access patterns (e.g. Intermezzo-related work where applicable)
+4. Authentication (wallet-first; server-side checks in this demo)
+5. Optional facilitator / verify routes for paid verification
 
-We are creating a collaborative environment for developers to build, test and learn on Dev-3 and Dev-4 before code is pushed to production in the demo environment. These are EC2 machines where docker containers can be deployed, but eventually we will migrate to an EKS/ECS CI/CD pipeline environment per the solution architecture diagram and DevOps Pipeline Workflow.
+Institutions that participate in DAO-style governance may run their own Algorand node (AVM-compatible algod); that is **not** a microservice of this web app.
 
-Powered by xAI
+---
+
+## What this repo is (and is not)
+
+| This repo **is** | This repo **is not** |
+|------------------|----------------------|
+| A reference Next.js + Pera + Algorand demo | The only way to issue credentials |
+| A place to harden API auth, storage, and flows | A mandatory multi-tenant SaaS for all universities |
+| Dogfood for pilots and internal SCRUM | A substitute for the on-chain badge standard |
+
+Deployments: prefer **Vercel (or equivalent) per project**. Older notes about a single AWS host / EKS multi-tenant pipeline remain optional long-term packaging, not a prerequisite for pilots.
+
+---
+
+## License
+
+This repository uses the **X Community License** (Texas law; exclusive venue **Tarrant County, Texas**). See `LICENSE`.
+
+Marketing and other org repos may use different terms. The DAO has **no separate licensable product surface** beyond what each repo declares.
+
+---
+
+## Security
+
+See `RISK.md` and `SECURITY.md`. Phase 1–2 work on this demo includes locked storage endpoints, super-admin checks on privileged APIs, rate limiting, and a wallet challenge / session foundation. Production pilots should still rotate admin keys, set strong secrets (`STORAGE_INTERNAL_KEY`, `AUTH_SESSION_SECRET`), and treat SQLite as demo-only.
+
+---
+
+## Developer wiki
+
+| Developer | Username |
+|-----------|----------|
+| Charles | charles |
+| Rohan | rohans |
+| Tyler | tyler.rosa |
+| George | george |
+
+### Branches
+
+Name feature work after the developer (e.g. `metacampus-george`) so ownership is obvious. Prefer one active personal branch; avoid a forest of one-off names. Merges to `master` go through SCRUM review (Product / leadership checks as agreed by the team).
+
+### Environments
+
+Local → reviewed merge → any shared demo/dev hosts. Do not treat a shared EC2 or Vercel preview as production for real student data. Contact info@metacampus.org for access questions; keep any SSH or API keys offline where possible.
+
+For solution-architecture detail beyond this README, contact Alfred Armendariz (alfred@metacampus.org).
+
+---
+
+*metaCAMPUS — credentials on Algorand. Hashes show integrity; they are not a FERPA certification or legal opinion.*
