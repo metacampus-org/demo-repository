@@ -29,7 +29,7 @@ const geistMono = Geist_Mono({
 })
 
 export const metadata: Metadata = {
-  title: "MetaCAMPUS Badge Manager",
+  title: "metaCAMPUS Badge Manager",
   description: "Blockchain-powered academic credential management",
   generator: 'v0.app',
 }
