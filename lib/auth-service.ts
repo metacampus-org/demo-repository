@@ -1,4 +1,4 @@
-// University Signup Service for MetaCAMPUS
+// University Signup Service for metaCAMPUS
 // Note: Role management is handled by the smart contract (algorand-client.ts)
 // This service only manages the university signup workflow
 import { fileStorageService } from './file-storage-service'
