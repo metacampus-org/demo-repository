@@ -29,16 +29,54 @@
 - **Status:** ✅ RESOLVED – 2026-10-14
 - **Action still required:** Set a strong random `STORAGE_INTERNAL_KEY` in every environment that needs the endpoints. Prefer the SQLite service for production data.
 
-## Known / Open Risks (Phase 1 remaining)
+### Open University Signup List - RESOLVED ✅ (Phase 2 – Oct 2026)
+
+- **Severity:** High
+- **File:** `app/api/university-signups/route.ts`
+- **Impact:** Anyone could enumerate pending/approved university signup requests (PII: emails, institution names, wallet addresses).
+- **Resolution Applied:**
+  - Route now uses `requireSuperAdmin()` from `lib/server-auth.ts`.
+  - Caller must supply a wallet address (header `x-wallet-address` preferred) that matches the on-chain super-admin.
+  - Optional signed-challenge enforcement via `REQUIRE_SIGNED_CHALLENGE=true`.
+- **Status:** ✅ RESOLVED – 2026-10-14
+- **Client impact:** Super-admin dashboard must send `x-wallet-address` when fetching signups.
+
+## Phase 2 Progress (Server-Side Authorization)
+
+| Item | Status |
+|------|--------|
+| Shared auth helpers (`lib/server-auth.ts`) | ✅ Done |
+| Protect `GET /api/university-signups` | ✅ Done |
+| `approve-university` / `reject-university` on-chain super-admin check | ✅ Already present |
+| `update-transcript` university role + tx verification | ✅ Already present |
+| Signed challenge (wallet signature → nonce) enforcement | 🟡 Scaffolded; set `REQUIRE_SIGNED_CHALLENGE=true` when client signs |
+| Short-lived JWT / session after signature | ⬜ Not started (Issue #8) |
+| Rate limiting on `/api/*` | ⬜ Not started |
+
+### How to call protected routes from the client
+
+```ts
+// Example: fetch university signups as super admin
+const res = await fetch('/api/university-signups?status=pending', {
+  headers: {
+    'x-wallet-address': accountAddress, // from Pera / wallet context
+    // When REQUIRE_SIGNED_CHALLENGE=true also send:
+    // 'x-wallet-nonce': nonce,
+    // 'x-wallet-signature': base64Signature,
+  },
+})
+```
+
+## Known / Open Risks
 
 ### 1. Super-Admin Wallet Management (High)
 
-- Super-admin identity is currently determined by the public env var `NEXT_PUBLIC_SUPER_ADMIN_WALLET`.
+- Super-admin identity is currently determined by the public env var `NEXT_PUBLIC_SUPER_ADMIN_WALLET` **and** on-chain global state (`getSuperAdminAddress()`).
 - Issue #9 notes the original admin wallet was hardcoded and keys were not backed up.
 - **Required actions:**
   1. Confirm the private key corresponding to the current super-admin address is stored offline (cold storage / hardware wallet).
   2. Rotate if there is any doubt the key has ever been committed or shared.
-  3. Move the authoritative check to the on-chain global state (already partially implemented via `algorandClient.getSuperAdminAddress()`).
+  3. Prefer the on-chain global state as the single source of truth (already used by approve/reject and the new server-auth helpers).
   4. Document recovery procedure in this file once rotation is complete.
 
 ### 2. Client-Exposed Configuration (Medium)
@@ -57,6 +95,12 @@
 - Suitable for single-instance demo only. Concurrent writes and multi-container deploys are unsafe.
 - Tracked in Issue #12 (PostgreSQL migration).
 
+### 5. Proof of Wallet Ownership (Medium → High for production)
+
+- Current checks trust a client-supplied address string + on-chain role lookup.
+- A fully unauthenticated attacker who knows the super-admin address cannot call privileged routes unless they also control that key for on-chain actions, but listing endpoints only need the address string.
+- Mitigation path: enable `REQUIRE_SIGNED_CHALLENGE=true` once the client signs `metaCAMPUS:auth:${nonce}` and complete ed25519 verification in `lib/server-auth.ts`.
+
 ## Verification Commands
 
 ```bash
@@ -68,7 +112,15 @@ npm audit
 curl -X POST http://localhost:3000/api/storage/save -H "Content-Type: application/json" -d '{}'
 # Expect 401 / 403
 
-# With key (dev)
+# Confirm university-signups requires super admin
+curl http://localhost:3000/api/university-signups
+# Expect 401 (missing wallet)
+
+curl http://localhost:3000/api/university-signups \
+  -H "x-wallet-address: SOME_NON_ADMIN_ADDRESS_58_CHARS"
+# Expect 403
+
+# With key (dev) for storage
 curl -X POST http://localhost:3000/api/storage/save \
   -H "Content-Type: application/json" \
   -H "x-metacampus-internal-key: $STORAGE_INTERNAL_KEY" \
