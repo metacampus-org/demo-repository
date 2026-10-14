@@ -1,4 +1,4 @@
-// MetaCAMPUS Badge Service - Blockchain integration for badge management
+// metaCAMPUS Badge Service - Blockchain integration for badge management
 import algosdk from "algosdk"
 import { algodClient } from "./algorand"
 import { fileStorageService } from "./file-storage-service"
@@ -37,7 +37,7 @@ export class BadgeService {
       studentHash,
       courseName,
       timestamp,
-      issuer: "MetaCAMPUS"
+      issuer: "metaCAMPUS"
     })
     
     // Use browser-compatible hash generation
