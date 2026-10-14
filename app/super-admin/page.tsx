@@ -77,7 +77,7 @@ export default function SuperAdminPage() {
     try {
       setIsLoading(true)
       const url = status ? `/api/university-signups?status=${status}` : '/api/university-signups'
-      const response = await fetch(url)
+      const response = await fetch(url, {headers:{'x-wallet-address': accountAddress || ''}})
       
       if (!response.ok) {
         throw new Error(`Failed to fetch signups: ${response.statusText}`)
