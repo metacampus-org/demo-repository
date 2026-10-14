@@ -76,7 +76,7 @@ export function Header() {
         <div className="flex-1 flex justify-start">
           <Link href="/" className="flex items-center gap-2 text-lg font-bold">
             <Shield className="h-7 w-7 text-primary" />
-            <span className="hidden sm:inline">MetaCAMPUS</span>
+            <span className="hidden sm:inline">metaCAMPUS</span>
           </Link>
         </div>
 
