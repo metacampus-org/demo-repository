@@ -200,7 +200,7 @@ export default function StudentOnboardingPage() {
             <span>Student Registration</span>
           </CardTitle>
           <CardDescription>
-            Create your MetaCAMPUS student account to access transcripts and request badges
+            Create your metaCAMPUS student account to access transcripts and request badges
           </CardDescription>
         </CardHeader>
         <CardContent>
