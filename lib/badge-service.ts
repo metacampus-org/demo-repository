@@ -3,6 +3,10 @@ import algosdk from "algosdk"
 import { algodClient } from "./algorand"
 import { fileStorageService } from "./file-storage-service"
 
+// algodClient follows NEXT_PUBLIC_NETWORK and NEXT_PUBLIC_ALGOD_SERVER/PORT/TOKEN
+// (and NEXT_PUBLIC_INDEXER_*), defaulting to public TestNet exactly as before.
+// See lib/algorand.ts and lib/algorand-network.ts. Do not point this at MainNet.
+
 // Badge Data Interfaces
 export interface BadgeRequest {
   id: string

@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "privacy": "Sample catalog only. Course code, title, and credit value. Personal identifiers, grades, real GPA values, term dates, and credits earned are omitted. transcript_summary.gpa is a dummy placeholder. badge.awarded is a boolean only.",
+  "slug": "uw-bothell",
+  "name": "University of Washington Bothell",
+  "parent_institution": "University of Washington",
+  "campus": "Bothell",
+  "notes": [
+    "Sample catalog for LocalNet smoke tests. Replace with a private localnet/seed/<slug>.json (gitignored) to use a full campus list."
+  ],
+  "transcript_summary": {
+    "gpa": "PLACEHOLDER",
+    "term_summaries": "PLACEHOLDER",
+    "note": "Dummy values only. GPA and term summaries are not stored on course metaBADGEs."
+  },
+  "departments": [
+    {
+      "code": "DEMO",
+      "name": "Demonstration Department",
+      "courses": [
+        {
+          "code": "DEMO 101",
+          "title": "Introduction to Campus Demonstration",
+          "credit_value": 5,
+          "source": "sample",
+          "badge": {
+            "awarded": true,
+            "student_learning_outcomes": [
+              {
+                "text": "PLACEHOLDER SLO 1 for DEMO 101",
+                "placeholder": true
+              },
+              {
+                "text": "PLACEHOLDER SLO 2 for DEMO 101",
+                "placeholder": true
+              },
+              {
+                "text": "PLACEHOLDER SLO 3 for DEMO 101",
+                "placeholder": true
+              }
+            ]
+          }
+        },
+        {
+          "code": "DEMO 201",
+          "title": "Intermediate Campus Demonstration",
+          "credit_value": 5,
+          "source": "sample",
+          "badge": {
+            "awarded": true,
+            "student_learning_outcomes": [
+              {
+                "text": "PLACEHOLDER SLO 1 for DEMO 201",
+                "placeholder": true
+              },
+              {
+                "text": "PLACEHOLDER SLO 2 for DEMO 201",
+                "placeholder": true
+              },
+              {
+                "text": "PLACEHOLDER SLO 3 for DEMO 201",
+                "placeholder": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "COMP",
+      "name": "Sample Computing Department",
+      "courses": [
+        {
+          "code": "COMP 110",
+          "title": "Introductory Computing Concepts",
+          "credit_value": 5,
+          "source": "sample",
+          "badge": {
+            "awarded": true,
+            "student_learning_outcomes": [
+              {
+                "text": "PLACEHOLDER SLO 1 for COMP 110",
+                "placeholder": true
+              },
+              {
+                "text": "PLACEHOLDER SLO 2 for COMP 110",
+                "placeholder": true
+              },
+              {
+                "text": "PLACEHOLDER SLO 3 for COMP 110",
+                "placeholder": true
+              }
+            ]
+          }
+        },
+        {
+          "code": "COMP 090",
+          "title": "Computing Workshop (audit sample)",
+          "credit_value": 2,
+          "source": "sample",
+          "badge": {
+            "awarded": false,
+            "student_learning_outcomes": [
+              {
+                "text": "PLACEHOLDER SLO 1 for COMP 090",
+                "placeholder": true
+              },
+              {
+                "text": "PLACEHOLDER SLO 2 for COMP 090",
+                "placeholder": true
+              },
+              {
+                "text": "PLACEHOLDER SLO 3 for COMP 090",
+                "placeholder": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "course_count": 4,
+  "department_count": 2,
+  "issuance_criterion": "A course badge is awarded at C- or better: University of Washington numeric 1.7 or above; letter grades C- or above; P, S, and CR count as pass; UBC percentage-only rows use the UBC letter mapping (C- is 55 or above). Withdrawals, incompletes, and fails are not awarded. If a catalog entry appears more than once, awarded is true when at least one attempt meets the criterion. Grades, percentages, and points are not stored in this file."
+}

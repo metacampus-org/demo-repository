@@ -6,7 +6,8 @@
     "build": "next build",
     "dev": "next dev",
     "lint": "next lint",
-    "start": "next start"
+    "start": "next start",
+    "localnet:deploy": "node localnet/deploy.mjs"
   },
   "dependencies": {
     "@blockshake/defly-connect": "^1.2.1",

@@ -1,4 +1,5 @@
 import algosdk from 'algosdk'
+import { resolveAlgodConfig, resolveIndexerConfig } from './algorand-network'
 
 /**
  * Algorand Client Service
@@ -14,17 +15,23 @@ export class AlgorandClient {
   private appId: number
 
   private constructor() {
-    // Initialize algod client with EC2 endpoint
-    const algodUrl = process.env.NEXT_PUBLIC_ALGOD_URL || 'http://localhost:8080'
-    const algodToken = process.env.NEXT_PUBLIC_ALGOD_TOKEN || ''
-    
-    this.algodClient = new algosdk.Algodv2(algodToken, algodUrl, '')
+    // Endpoint resolution: NEXT_PUBLIC_ALGOD_SERVER/PORT/TOKEN (URL alias
+    // accepted). When unset, keep the historical localhost:8080 default so
+    // existing configs do not change. NEXT_PUBLIC_NETWORK=localnet selects
+    // AlgoKit LocalNet (localhost:4001) — see lib/algorand-network.ts.
+    const algodConfig = resolveAlgodConfig('legacy-client')
+    this.algodClient = new algosdk.Algodv2(
+      algodConfig.token,
+      algodConfig.server,
+      algodConfig.port,
+    )
 
-    // Initialize indexer with EC2 endpoint
-    const indexerUrl = process.env.NEXT_PUBLIC_INDEXER_URL || 'http://localhost:8980'
-    const indexerToken = process.env.NEXT_PUBLIC_INDEXER_TOKEN || ''
-    
-    this.indexer = new algosdk.Indexer(indexerToken, indexerUrl, '')
+    const indexerConfig = resolveIndexerConfig('legacy-client')
+    this.indexer = new algosdk.Indexer(
+      indexerConfig.token,
+      indexerConfig.server,
+      indexerConfig.port,
+    )
 
     // Load app ID from environment variables
     this.appId = parseInt(process.env.NEXT_PUBLIC_APP_ID || '0')

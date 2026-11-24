@@ -1,13 +1,25 @@
 import algosdk from "algosdk"
+import { resolveAlgodConfig, resolveIndexerConfig } from "./algorand-network"
 const crypto = require("crypto")
 
-// Lora network testnet configuration
-const ALGORAND_SERVER = "https://testnet-api.4160.nodely.dev"
-const ALGORAND_PORT = 443
-const ALGORAND_TOKEN = ""
+// Default remains public TestNet (same host, port, and empty token as before).
+// Override with NEXT_PUBLIC_NETWORK=localnet and NEXT_PUBLIC_ALGOD_SERVER/PORT/TOKEN
+// (see lib/algorand-network.ts and .env.localnet.example).
+const algodConfig = resolveAlgodConfig("testnet")
 
 // Initialize Algorand client
-export const algodClient = new algosdk.Algodv2(ALGORAND_TOKEN, ALGORAND_SERVER, ALGORAND_PORT)
+export const algodClient = new algosdk.Algodv2(
+  algodConfig.token,
+  algodConfig.server,
+  algodConfig.port,
+)
+
+const indexerConfig = resolveIndexerConfig("legacy-client")
+export const indexerClient = new algosdk.Indexer(
+  indexerConfig.token,
+  indexerConfig.server,
+  indexerConfig.port,
+)
 
 // Load ABI specification (server-side only)
 let contractABI: any = null

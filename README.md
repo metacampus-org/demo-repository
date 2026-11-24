@@ -87,6 +87,10 @@ Local → reviewed merge → any shared demo/dev hosts. Do not treat a shared EC
 
 For solution-architecture detail beyond this README, contact Alfred Armendariz (alfred@metacampus.org).
 
+### Local TestNet emulation (institution side)
+
+To run a local AVM that emulates TestNet for the five demo campuses, see `localnet/README.md`. Start AlgoKit LocalNet, copy `.env.localnet.example` to `.env.local`, then run `npm run localnet:deploy`. The app still defaults to public TestNet when those env vars are unset. Do not use `public/deploy.html` for LocalNet (it is hardcoded to TestNet).
+
 ---
 
 *metaCAMPUS — credentials on Algorand. Hashes show integrity; they are not a FERPA certification or legal opinion.*

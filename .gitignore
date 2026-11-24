@@ -69,3 +69,13 @@ yarn-debug.log*
 yarn-error.log*
 lerna-debug.log*
 .pnpm-debug.log*
+
+# LocalNet runtime (addresses/app ids, and any optional local secrets)
+localnet/.state.json
+localnet/.secrets.json
+localnet/.keys.json
+
+# Private campus catalogs (real awarded flags). Samples stay tracked.
+localnet/seed/*
+!localnet/seed/sample-*.json
+!localnet/seed/README.md

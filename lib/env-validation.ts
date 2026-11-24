@@ -88,12 +88,14 @@ export function validateEnvironment(): EnvValidationResult {
     );
   }
 
-  // Validate network configuration
-  const network = process.env.NEXT_PUBLIC_ALGORAND_NETWORK;
-  const validNetworks = ['testnet', 'mainnet'];
+  // Validate network configuration (NEXT_PUBLIC_NETWORK is the preferred name;
+  // NEXT_PUBLIC_ALGORAND_NETWORK remains as an alias).
+  const network =
+    process.env.NEXT_PUBLIC_NETWORK || process.env.NEXT_PUBLIC_ALGORAND_NETWORK;
+  const validNetworks = ['localnet', 'testnet', 'mainnet'];
   if (network && !validNetworks.includes(network)) {
     warnings.push(
-      `NEXT_PUBLIC_ALGORAND_NETWORK is "${network}". Recommended values: ${validNetworks.join(', ')}`
+      `Network is "${network}". Recommended values: ${validNetworks.join(', ')}`
     );
   }
 

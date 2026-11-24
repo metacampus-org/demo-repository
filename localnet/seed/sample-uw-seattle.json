@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "privacy": "Sample catalog only. Course code, title, and credit value. Personal identifiers, grades, real GPA values, term dates, and credits earned are omitted. transcript_summary.gpa is a dummy placeholder. badge.awarded is a boolean only.",
+  "slug": "uw-seattle",
+  "name": "University of Washington Seattle",
+  "parent_institution": "University of Washington",
+  "campus": "Seattle",
+  "notes": [
+    "Sample catalog for LocalNet smoke tests. Replace with a private localnet/seed/<slug>.json (gitignored) to use a full campus list."
+  ],
+  "transcript_summary": {
+    "gpa": "PLACEHOLDER",
+    "term_summaries": "PLACEHOLDER",
+    "note": "Dummy values only. GPA and term summaries are not stored on course metaBADGEs."
+  },
+  "departments": [
+    {
+      "code": "DEMO",
+      "name": "Demonstration Department",
+      "courses": [
+        {
+          "code": "DEMO 101",
+          "title": "Introduction to Campus Demonstration",
+          "credit_value": 5,
+          "source": "sample",
+          "badge": {
+            "awarded": true,
+            "student_learning_outcomes": [
+              {
+                "text": "PLACEHOLDER SLO 1 for DEMO 101",
+                "placeholder": true
+              },
+              {
+                "text": "PLACEHOLDER SLO 2 for DEMO 101",
+                "placeholder": true
+              },
+              {
+                "text": "PLACEHOLDER SLO 3 for DEMO 101",
+                "placeholder": true
+              }
+            ]
+          }
+        },
+        {
+          "code": "DEMO 301",
+          "title": "Advanced Campus Demonstration",
+          "credit_value": 4,
+          "source": "sample",
+          "badge": {
+            "awarded": true,
+            "student_learning_outcomes": [
+              {
+                "text": "PLACEHOLDER SLO 1 for DEMO 301",
+                "placeholder": true
+              },
+              {
+                "text": "PLACEHOLDER SLO 2 for DEMO 301",
+                "placeholder": true
+              },
+              {
+                "text": "PLACEHOLDER SLO 3 for DEMO 301",
+                "placeholder": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "code": "INFO",
+      "name": "Sample Information Department",
+      "courses": [
+        {
+          "code": "INFO 200",
+          "title": "Information Systems Survey",
+          "credit_value": 4,
+          "source": "sample",
+          "badge": {
+            "awarded": true,
+            "student_learning_outcomes": [
+              {
+                "text": "PLACEHOLDER SLO 1 for INFO 200",
+                "placeholder": true
+              },
+              {
+                "text": "PLACEHOLDER SLO 2 for INFO 200",
+                "placeholder": true
+              },
+              {
+                "text": "PLACEHOLDER SLO 3 for INFO 200",
+                "placeholder": true
+              }
+            ]
+          }
+        },
+        {
+          "code": "INFO 090",
+          "title": "Information Workshop (audit sample)",
+          "credit_value": 2,
+          "source": "sample",
+          "badge": {
+            "awarded": false,
+            "student_learning_outcomes": [
+              {
+                "text": "PLACEHOLDER SLO 1 for INFO 090",
+                "placeholder": true
+              },
+              {
+                "text": "PLACEHOLDER SLO 2 for INFO 090",
+                "placeholder": true
+              },
+              {
+                "text": "PLACEHOLDER SLO 3 for INFO 090",
+                "placeholder": true
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "course_count": 4,
+  "department_count": 2,
+  "issuance_criterion": "A course badge is awarded at C- or better: University of Washington numeric 1.7 or above; letter grades C- or above; P, S, and CR count as pass; UBC percentage-only rows use the UBC letter mapping (C- is 55 or above). Withdrawals, incompletes, and fails are not awarded. If a catalog entry appears more than once, awarded is true when at least one attempt meets the criterion. Grades, percentages, and points are not stored in this file."
+}
