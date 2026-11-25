@@ -44,7 +44,7 @@ A metaBADGE is a course object. `create_meta_badge` stores it as the `badge_data
 ### Step 4: Deploy
 
 1. Click "Build Transaction"
-2. Connect Pera Wallet (scan QR with phone)
+2. Connect a wallet that Lora supports, or deploy with `algokit goal` and a KMD account instead (mC Wallet does not connect to Lora)
 3. Approve the transaction
 4. Wait ~10 seconds
 5. **Copy the Application ID**

@@ -42,7 +42,7 @@
 
 ### Prerequisites
 - Node.js 18+ and npm/pnpm
-- Pera Wallet (for blockchain interactions)
+- An Algorand TestNet wallet for signing (see [Wallet Integration](#-wallet-integration))
 - Git
 
 ### Installation
@@ -111,7 +111,7 @@ NEXT_PUBLIC_NETWORK=TestNet
 ### Blockchain
 - **Network:** Algorand (TestNet/MainNet)
 - **SDK:** AlgoSDK v3
-- **Wallet:** Pera Wallet integration
+- **Wallet:** mC Wallet, metaCAMPUS's own wallet (iOS prototype, in development)
 - **Smart Contracts:** PyTeal (deployed)
 
 ### Storage
@@ -220,19 +220,17 @@ Do not treat a previously used app id as required config. Create the app on host
 
 ## 📱 Wallet Integration
 
-### Pera Wallet
-metaCAMPUS uses Pera Wallet for secure blockchain interactions:
+### mC Wallet
+mC Wallet is metaCAMPUS's own Algorand wallet and the wallet going forward. Today it is a native iOS prototype (not yet on the App Store or TestFlight). It creates its own post-quantum (FALCON-1024) account on the device, keeps the key in the iOS Keychain, signs transactions inside the app, and runs on LocalNet and TestNet with MainNet locked.
 
-1. **Install Pera Wallet:**
-   - Mobile: [iOS](https://apps.apple.com/app/id1459898525) | [Android](https://play.google.com/store/apps/details?id=com.algorand.android)
-   - Web: [Pera Web Wallet](https://web.perawallet.app)
+mC Wallet does not connect to this web demo yet: it has no WalletConnect and no browser connection. Until that exists, the web demo's "Connect Wallet" button still uses the legacy `@perawallet/connect` library in `contexts/wallet-context.tsx`, so signing in the browser needs a wallet that library supports.
 
-2. **Connect Wallet:**
+1. **Connect Wallet:**
    - Click "Connect Wallet" in the app
-   - Scan QR code or use WalletConnect
-   - Approve connection in Pera Wallet
+   - Scan the QR code with a compatible wallet
+   - Approve the connection in that wallet
 
-3. **Sign Transactions:**
+2. **Sign Transactions:**
    - All blockchain operations require wallet signature
    - Review transaction details before signing
    - Transactions are free on TestNet
@@ -319,14 +317,12 @@ This project is licensed under the MIT License - see the [LICENSE](./LICENSE) fi
 - **Live Demo:** [demo.metacampus.org]
 - **Documentation:** [docs/](./docs/)
 - **Algorand Explorer:** [Lora TestNet](https://lora.algokit.io/testnet)
-- **Pera Wallet:** [perawallet.app](https://perawallet.app)
 
 ---
 
 ## 🙏 Acknowledgments
 
 - **Algorand Foundation** - Blockchain infrastructure
-- **Pera Wallet** - Wallet integration
 - **AWS** - Hosting and deployment
 - **Next.js Team** - Framework
 - **shadcn/ui** - UI components
@@ -347,7 +343,7 @@ This project is licensed under the MIT License - see the [LICENSE](./LICENSE) fi
 - ✅ Badge request and approval system
 - ✅ University admin portal
 - ✅ Super admin dashboard
-- ✅ Pera Wallet integration
+- ✅ Wallet connection and transaction signing (web demo)
 
 ### Planned Alpha Release (v1.1.0)
 - ⏭️ Student transfer management

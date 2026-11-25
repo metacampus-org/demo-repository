@@ -110,7 +110,7 @@ export function WalletProvider({ children }: WalletProviderProps) {
       console.error("❌ Pera Wallet not initialized")
       toast({
         title: "Connection Error",
-        description: "Pera Wallet is not initialized. Please refresh the page.",
+        description: "Wallet connection is not ready. Please refresh the page.",
         variant: "destructive",
       })
       return
@@ -144,7 +144,7 @@ export function WalletProvider({ children }: WalletProviderProps) {
         // Show success notification
         toast({
           title: "Connected Successfully",
-          description: "Your Pera Wallet is now connected to MetaCAMPUS.",
+          description: "Your wallet is now connected to metaCAMPUS.",
         })
         
         // Try to check opt-in status and role (non-blocking)
@@ -180,7 +180,7 @@ export function WalletProvider({ children }: WalletProviderProps) {
         if (error.message.includes('User rejected')) {
           errorMessage = "Connection was cancelled. Please try again when ready."
         } else if (error.message.includes('No wallet')) {
-          errorMessage = "Pera Wallet not found. Please install the Pera Wallet app."
+          errorMessage = "No compatible wallet app found. Please install one and try again."
         }
       }
       

@@ -109,7 +109,7 @@ npm run dev
 
 `lib/algorand.ts` and `lib/badge-service.ts` default to public TestNet when no env is set, so `.env.local` must be in place first. `lib/algorand-client.ts` (used by the institution-admin UI) honors the same `NEXT_PUBLIC_ALGOD_SERVER` / `PORT` / `TOKEN`, `NEXT_PUBLIC_INDEXER_*`, and `NEXT_PUBLIC_NETWORK=localnet` variables.
 
-Pera Wallet is awkward on LocalNet; use the KMD accounts for this emulation. Do not start the app against public TestNet while seeding.
+Phone wallets are awkward on LocalNet; use the KMD accounts for this emulation. Do not start the app against public TestNet while seeding.
 
 ## Design limits (committed contracts)
 

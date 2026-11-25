@@ -49,7 +49,7 @@
 | Rate limiting on `/api/*` | ✅ (in-memory) |
 | Nonce challenge + session token endpoint | ✅ |
 | Bearer token accepted by server-auth | ✅ |
-| Client signs challenge (Pera UX) | ⬜ Client work |
+| Client signs challenge (wallet UX) | ⬜ Client work |
 | Enforce `REQUIRE_SIGNED_CHALLENGE` | ⬜ After client ready |
 | Multi-instance rate limit (Redis) | ⬜ Production hardening |
 | Admin wallet rotation (ops) | ⬜ See procedure below |

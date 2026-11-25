@@ -46,7 +46,7 @@ Institutions that participate in DAO-style governance may run their own Algorand
 
 | This repo **is** | This repo **is not** |
 |------------------|----------------------|
-| A reference Next.js + Pera + Algorand demo | The only way to issue credentials |
+| A reference Next.js + Algorand demo (mC Wallet is the wallet going forward) | The only way to issue credentials |
 | A place to harden API auth, storage, and flows | A mandatory multi-tenant SaaS for all universities |
 | Dogfood for pilots and internal SCRUM | A substitute for the on-chain badge standard |
 

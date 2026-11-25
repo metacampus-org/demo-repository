@@ -317,7 +317,7 @@ export default function UniversitySignupPage() {
                 </div>
                 
                 <Button onClick={connectWallet} size="lg" className="w-full">
-                  Connect Pera Wallet
+                  Connect Wallet
                 </Button>
                 
                 <div className="text-left space-y-4 pt-6 border-t">
