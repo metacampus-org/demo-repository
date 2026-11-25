@@ -118,7 +118,7 @@ npm install
 node auth-server.js
 ```
 
-Open the admin pages through the proxy at `http://localhost:3001` (for example `http://localhost:3001/university-admin`) and sign in with an allowlisted Google account. To check the proxy without Google, run `node metacampus-auth/test-auth.js`.
+**Always open the app at `http://localhost:3001`**, for example `http://localhost:3001/university-admin`, and sign in with an allowlisted Google account. Don't browse to port 3000 directly: the Next.js app has no `/auth/login` route of its own, so an admin page opened on 3000 redirects to `localhost:3000/auth/login`, which is a 404. The proxy on 3001 serves the login and forwards everything else to 3000. To check the proxy without Google, run `node metacampus-auth/test-auth.js`.
 
 ---
 
