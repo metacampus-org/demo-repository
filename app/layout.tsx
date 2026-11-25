@@ -53,7 +53,7 @@ export default function RootLayout({
                 <div>
                   <p className="font-display text-lg font-medium text-foreground">metaCAMPUS</p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    © 2013–2026 metaCAMPUS. Empowering students through Algorand credentials.
+                    © 2013–2026 metaCAMPUS. Empowering students through decentralized credentials.
                   </p>
                 </div>
                 <p className="text-xs text-muted-foreground">
