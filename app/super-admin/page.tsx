@@ -423,7 +423,7 @@ export default function SuperAdminPage() {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold text-amber-600">{pendingCount}</div>
+              <div className="text-2xl font-bold text-primary">{pendingCount}</div>
             </CardContent>
           </Card>
           

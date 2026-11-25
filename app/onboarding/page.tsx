@@ -250,13 +250,13 @@ export default function StudentOnboardingPage() {
             </div>
 
             {!isConnected && (
-              <Card className="border-amber-200 bg-amber-50">
+              <Card className="border-primary/25 bg-secondary/60">
                 <CardContent className="pt-6">
                   <div className="flex items-center space-x-2 mb-3">
-                    <Wallet className="h-4 w-4 text-amber-600" />
-                    <h4 className="font-medium text-amber-800">Optional: Connect Wallet</h4>
+                    <Wallet className="h-4 w-4 text-primary" />
+                    <h4 className="font-medium text-foreground">Optional: Connect Wallet</h4>
                   </div>
-                  <p className="text-sm text-amber-600 mb-4">
+                  <p className="text-sm text-muted-foreground mb-4">
                     Connect your wallet for automatic access to your student records
                   </p>
                   <WalletButton />

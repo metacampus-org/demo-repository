@@ -71,16 +71,18 @@ export function Header() {
   }
 
   return (
-    <header className="border-b border-border bg-card sticky top-0 z-50">
-      <div className="container mx-auto px-4 py-3 flex items-center">
-        <div className="flex-1 flex justify-start">
-          <Link href="/" className="flex items-center gap-2 text-lg font-bold">
-            <Shield className="h-7 w-7 text-primary" />
-            <span className="hidden sm:inline">metaCAMPUS</span>
+    <header className="sticky top-0 z-50 border-b border-border/80 bg-background/90 backdrop-blur-md">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3">
+        <div className="flex items-center justify-start">
+          <Link href="/" className="flex items-center gap-3">
+            <span className="brand-mark" aria-hidden="true">m</span>
+            <span className="hidden font-display text-xl font-medium tracking-tight text-foreground sm:inline">
+              metaCAMPUS
+            </span>
           </Link>
         </div>
 
-        <nav className="flex-2 flex justify-center items-center gap-6">
+        <nav className="flex flex-1 items-center justify-center gap-6">
           {navLinks.map((link) => {
             const Icon = link.icon
             return (
@@ -88,8 +90,8 @@ export function Header() {
                 key={link.href}
                 href={link.href}
                 className={cn(
-                  "text-sm font-medium text-muted-foreground transition-colors hover:text-foreground flex items-center gap-2",
-                  pathname === link.href && "text-foreground"
+                  "flex min-h-10 items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
+                  pathname === link.href && "font-semibold text-foreground"
                 )}
               >
                 <Icon className="h-4 w-4" />
@@ -103,8 +105,8 @@ export function Header() {
             <Link
               href="/university-signup"
               className={cn(
-                "text-sm font-medium text-muted-foreground transition-colors hover:text-foreground flex items-center gap-2",
-                pathname === "/university-signup" && "text-foreground"
+                "flex min-h-10 items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground",
+                pathname === "/university-signup" && "font-semibold text-foreground"
               )}
             >
               <GraduationCap className="h-4 w-4" />
@@ -113,21 +115,18 @@ export function Header() {
           )}
         </nav>
 
-        <div className="flex-1 flex justify-end items-center gap-3">
+        <div className="flex items-center justify-end gap-3">
           {/* Connection Status Indicator */}
           <div className="hidden md:flex items-center gap-2">
             {isConnected ? (
               <>
-                {/* Connection Status Icon */}
                 <div className="flex items-center gap-1">
-                  <Wifi className="h-3 w-3 text-green-500" />
-                  <span className="text-xs text-green-600 font-medium">Connected</span>
+                  <Wifi className="h-3 w-3 text-emerald-600" />
+                  <span className="text-xs font-medium text-emerald-700">Connected</span>
                 </div>
-                {/* Wallet Address Display */}
-                <span className="text-xs text-muted-foreground font-mono">
+                <span className="font-mono text-xs text-muted-foreground">
                   {formatWalletAddress(accountAddress || "")}
                 </span>
-                {/* Role Badge Display */}
                 {roleInfo && (
                   <Badge variant={roleInfo.variant}>
                     {roleInfo.label}
@@ -135,9 +134,9 @@ export function Header() {
                 )}
               </>
             ) : (
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1">
                 <WifiOff className="h-3 w-3 text-muted-foreground" />
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs font-medium text-muted-foreground">
                   Not Connected
                 </span>
               </div>
@@ -148,7 +147,7 @@ export function Header() {
           <div className="md:hidden flex items-center">
             {isConnected ? (
               <div className="flex items-center gap-1">
-                <Wifi className="h-3 w-3 text-green-500" />
+                <Wifi className="h-3 w-3 text-emerald-600" />
                 {roleInfo && (
                   <Badge variant={roleInfo.variant} className="text-xs">
                     {roleInfo.label}

@@ -127,7 +127,7 @@ export default function AdminDashboard() {
   const getStatusIcon = (status: string) => {
     switch (status) {
       case "pending":
-        return <Clock className="h-4 w-4 text-amber-500" />
+        return <Clock className="h-4 w-4 text-primary" />
       case "approved":
         return <CheckCircle className="h-4 w-4 text-green-500" />
       case "rejected":
@@ -141,7 +141,7 @@ export default function AdminDashboard() {
     switch (status) {
       case "pending":
         return (
-          <Badge variant="secondary" className="bg-amber-100 text-amber-800">
+          <Badge variant="secondary" className="border border-primary/25 bg-secondary text-primary">
             Pending
           </Badge>
         )

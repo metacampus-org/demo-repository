@@ -306,12 +306,12 @@ export default function UniversitySignupPage() {
           <CardContent>
             {!isConnected ? (
               <div className="text-center space-y-6">
-                <div className="bg-yellow-50 dark:bg-yellow-950 border border-yellow-200 dark:border-yellow-800 rounded-lg p-4">
-                  <AlertCircle className="h-8 w-8 text-yellow-600 mx-auto mb-2" />
-                  <p className="text-yellow-800 dark:text-yellow-200 font-medium">
+                <div className="bg-secondary/70 border border-primary/25 rounded-xl p-5">
+                  <AlertCircle className="h-8 w-8 text-primary mx-auto mb-2" />
+                  <p className="text-foreground font-semibold">
                     Wallet Connection Required
                   </p>
-                  <p className="text-yellow-700 dark:text-yellow-300 text-sm mt-1">
+                  <p className="text-muted-foreground text-sm mt-1">
                     Please connect your Algorand wallet to proceed with the university registration.
                   </p>
                 </div>
@@ -342,7 +342,7 @@ export default function UniversitySignupPage() {
                   </div>
                 ) : existingSignup ? (
                   <Card className={`border-2 ${
-                    existingSignup.status === 'pending' ? 'border-yellow-200 bg-yellow-50 dark:border-yellow-800 dark:bg-yellow-950' :
+                    existingSignup.status === 'pending' ? 'border-primary/30 bg-secondary/60' :
                     existingSignup.status === 'approved' ? 'border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-950' :
                     'border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-950'
                   }`}>
@@ -380,11 +380,11 @@ export default function UniversitySignupPage() {
 
                       {existingSignup.status === 'pending' && (
                         <div className="space-y-3">
-                          <div className="bg-yellow-100 dark:bg-yellow-900 border border-yellow-200 dark:border-yellow-800 rounded-lg p-3">
-                            <p className="text-yellow-800 dark:text-yellow-200 text-sm font-medium">
+                          <div className="bg-card border border-primary/25 rounded-lg p-3">
+                            <p className="text-foreground text-sm font-medium">
                               Your application is under review
                             </p>
-                            <p className="text-yellow-700 dark:text-yellow-300 text-sm mt-1">
+                            <p className="text-muted-foreground text-sm mt-1">
                               Our administrators are reviewing your request. You will be notified once a decision is made.
                             </p>
                           </div>

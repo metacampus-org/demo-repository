@@ -41,7 +41,7 @@ export function TransactionHistory() {
   const getStatusIcon = (status: Transaction["status"]) => {
     switch (status) {
       case "pending":
-        return <Clock className="h-4 w-4 text-amber-500" />
+        return <Clock className="h-4 w-4 text-primary" />
       case "confirmed":
         return <CheckCircle className="h-4 w-4 text-green-500" />
       case "failed":
@@ -55,7 +55,7 @@ export function TransactionHistory() {
     switch (status) {
       case "pending":
         return (
-          <Badge variant="secondary" className="bg-amber-100 text-amber-800">
+          <Badge variant="secondary" className="border border-primary/25 bg-secondary text-primary">
             Pending
           </Badge>
         )

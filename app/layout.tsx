@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { Geist, Geist_Mono } from "next/font/google"
+import { Figtree, Newsreader } from "next/font/google"
 import "./globals.css"
 import { WalletProvider } from "@/contexts/wallet-context"
 import { Header } from "@/components/header"
@@ -18,14 +18,16 @@ if (typeof window === 'undefined') {
   }
 }
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const figtree = Figtree({
+  variable: "--font-figtree",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 })
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
 })
 
 export const metadata: Metadata = {
@@ -41,13 +43,23 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning={true}>
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+      <body className={`${figtree.variable} ${newsreader.variable} antialiased`}>
         <WalletProvider>
-          <div className="relative flex min-h-screen flex-col">
+          <div className="relative flex min-h-screen flex-col bg-background text-foreground">
             <Header />
             <main className="flex-1">{children}</main>
-            <footer className="border-t border-border py-4 px-4 text-center text-xs text-muted-foreground">
-              <p><a className="underline underline-offset-2" href="https://x.ai">Powered by xAI</a></p>
+            <footer className="border-t border-border bg-card/70">
+              <div className="mx-auto flex max-w-6xl flex-col gap-4 px-5 py-8 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-display text-lg font-medium text-foreground">metaCAMPUS</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    © 2013–2026 metaCAMPUS. Empowering students through Algorand credentials.
+                  </p>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  <a className="underline underline-offset-2 hover:text-primary" href="https://x.ai">Powered by xAI</a>
+                </p>
+              </div>
             </footer>
           </div>
           <Toaster />

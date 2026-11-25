@@ -97,15 +97,15 @@ export default function VerifyTranscriptPage() {
   const getGradeColor = (grade: string) => {
     if (grade.startsWith('A')) return 'bg-green-100 text-green-800'
     if (grade.startsWith('B')) return 'bg-blue-100 text-blue-800'
-    if (grade.startsWith('C')) return 'bg-yellow-100 text-yellow-800'
-    if (grade.startsWith('D')) return 'bg-orange-100 text-orange-800'
+    if (grade.startsWith('C')) return 'bg-sky-100 text-sky-800'
+    if (grade.startsWith('D')) return 'bg-slate-200 text-slate-800'
     return 'bg-red-100 text-red-800'
   }
 
   return (
     <div className="min-h-screen bg-background">
       {/* Header */}
-      <header className="border-b border-border bg-card">
+      <header className="border-b border-border bg-card/80 backdrop-blur-sm">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center space-x-4">
             <Link href="/" className="flex items-center text-muted-foreground hover:text-foreground">

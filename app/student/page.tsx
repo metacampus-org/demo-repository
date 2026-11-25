@@ -300,8 +300,8 @@ export default function StudentPortalPage() {
   const getGradeColor = (grade: string) => {
     if (grade.startsWith('A')) return 'bg-green-100 text-green-800'
     if (grade.startsWith('B')) return 'bg-blue-100 text-blue-800'
-    if (grade.startsWith('C')) return 'bg-yellow-100 text-yellow-800'
-    if (grade.startsWith('D')) return 'bg-orange-100 text-orange-800'
+    if (grade.startsWith('C')) return 'bg-sky-100 text-sky-800'
+    if (grade.startsWith('D')) return 'bg-slate-200 text-slate-800'
     return 'bg-red-100 text-red-800'
   }
 
@@ -330,9 +330,9 @@ export default function StudentPortalPage() {
 
         {/* Wallet Status & Profile */}
         {!isConnected && (
-          <Card className="border-amber-200 bg-amber-50 mb-8">
+          <Card className="border-primary/30 bg-card mb-8">
             <CardHeader>
-              <CardTitle className="flex items-center space-x-2 text-amber-700">
+              <CardTitle className="flex items-center space-x-2 text-primary">
                 <Wallet className="h-5 w-5" />
                 <span>Connect Your Wallet</span>
               </CardTitle>
