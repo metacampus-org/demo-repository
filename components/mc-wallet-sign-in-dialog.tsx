@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { QRCodeSVG } from "qrcode.react"
 import { CheckCircle2, Loader2, QrCode, RefreshCw, ShieldCheck, Smartphone } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { useWallet } from "@/contexts/wallet-context"
 import { McWalletDownloadQr } from "@/components/mc-wallet-download-qr"
@@ -21,7 +22,7 @@ function formatRemaining(ms: number) {
 
 /** Student sign-in with the mC Wallet iOS app: QR (desktop) or deep link (same phone), then poll. */
 export function McWalletSignInDialog() {
-  const { isMcWalletDialogOpen, setMcWalletDialogOpen, completeMcWalletSignIn, connectPeraWallet } = useWallet()
+  const { isMcWalletDialogOpen, setMcWalletDialogOpen, completeMcWalletSignIn } = useWallet()
   const [phase, setPhase] = useState<Phase>("starting")
   const [session, setSession] = useState<SessionInfo | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -117,7 +118,7 @@ export function McWalletSignInDialog() {
 
   return (
     <Dialog open={isMcWalletDialogOpen} onOpenChange={setMcWalletDialogOpen}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl" data-testid="mc-wallet-dialog" data-phase={phase}>
+      <DialogContent className="flex max-h-[92vh] flex-col overflow-hidden sm:max-w-2xl" data-testid="mc-wallet-dialog" data-phase={phase}>
         <DialogHeader>
           <DialogTitle className="font-display text-2xl font-medium">Sign in with mC Wallet</DialogTitle>
           <DialogDescription>
@@ -125,6 +126,7 @@ export function McWalletSignInDialog() {
           </DialogDescription>
         </DialogHeader>
 
+        <div className="min-h-0 flex-1 overflow-y-auto">
         {phase === "verified" ? (
           <div className="flex flex-col items-center gap-3 py-10 text-center" data-testid="mc-wallet-verified">
             <CheckCircle2 className="h-12 w-12 text-emerald-600" aria-hidden="true" />
@@ -183,17 +185,18 @@ export function McWalletSignInDialog() {
               {phase === "expired" && <p className="text-xs text-destructive">This QR expired. Make a new one.</p>}
               {phase === "error" && <p className="text-xs text-destructive">{error}</p>}
               <Button className="w-full sm:w-auto" onClick={openApp} disabled={!session || phase !== "waiting"} data-testid="open-mc-wallet">
-                <Smartphone className="h-4 w-4" /> Open mC Wallet on this phone
+                <Smartphone className="h-4 w-4" /> Open mC Wallet on your phone
               </Button>
             </div>
           </div>
         )}
+        </div>
 
-        <div className="mt-2 border-t border-border pt-3 text-center text-xs text-muted-foreground">
-          University or super admin signing transactions?{" "}
-          <button type="button" className="font-medium text-primary underline underline-offset-2" onClick={() => connectPeraWallet()}>
-            Connect Pera Wallet
-          </button>
+        <div className="mt-2 shrink-0 border-t border-border pt-3 text-center text-xs text-muted-foreground">
+          University staff?{" "}
+          <Link href="/university-admin" className="font-medium text-primary underline underline-offset-2" onClick={() => setMcWalletDialogOpen(false)}>
+            Sign in to the University Portal
+          </Link>
         </div>
       </DialogContent>
     </Dialog>
