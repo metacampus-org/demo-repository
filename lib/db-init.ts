@@ -39,9 +39,12 @@ export function initializeDatabase(dbPath?: string): Database.Database {
   db.exec(`
     CREATE TABLE IF NOT EXISTS university_signups (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      walletAddress TEXT NOT NULL,
+      walletAddress TEXT,
       institutionName TEXT NOT NULL,
+      contactName TEXT,
+      contactTitle TEXT,
       contactEmail TEXT NOT NULL,
+      contactPhone TEXT,
       institutionWebsite TEXT NOT NULL,
       verificationDocuments TEXT,
       status TEXT NOT NULL DEFAULT 'pending',

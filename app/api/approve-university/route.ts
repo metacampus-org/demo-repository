@@ -10,12 +10,12 @@ export async function POST(request: NextRequest) {
 
     const { requestId, approverWallet, txId } = await request.json()
 
-    // Validate required fields
-    if (!requestId || !approverWallet || !txId) {
+    // Validate requestId
+    if (!requestId) {
       return NextResponse.json(
         { 
           success: false, 
-          error: 'Missing required fields: requestId, approverWallet, txId' 
+          error: 'Missing required field: requestId' 
         },
         { status: 400 }
       )
@@ -67,6 +67,44 @@ export async function POST(request: NextRequest) {
           error: 'Failed to fetch signup request' 
         },
         { status: 500 }
+      )
+    }
+
+    // Walletless registration requests are approved directly by the Google-authenticated super admin.
+    if (!signupRequest.walletAddress) {
+      const reviewedBy = auth.email || approverWallet || 'super-admin'
+      try {
+        sqliteService.updateSignupStatus(requestIdNum, 'approved', reviewedBy)
+      } catch (error) {
+        console.error('Error updating walletless signup status:', error)
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Failed to update signup status'
+          },
+          { status: 500 }
+        )
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: 'University signup request approved successfully',
+        requestId: requestIdNum,
+        walletAddress: null,
+        institutionName: signupRequest.institutionName,
+        approvedBy: reviewedBy,
+        approvedAt: new Date().toISOString()
+      })
+    }
+
+    // Legacy wallet-based requests require on-chain role assignment transaction verification.
+    if (!approverWallet || !txId) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Missing required fields for on-chain approval: approverWallet, txId'
+        },
+        { status: 400 }
       )
     }
 

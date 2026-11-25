@@ -18,9 +18,12 @@ import { Shield, Clock, CheckCircle, XCircle, ExternalLink, Mail, Globe, Calenda
 
 interface UniversitySignup {
   id: number
-  walletAddress: string
+  walletAddress?: string | null
   institutionName: string
+  contactName?: string | null
+  contactTitle?: string | null
   contactEmail: string
+  contactPhone?: string | null
   institutionWebsite: string
   verificationDocuments: string[]
   status: 'pending' | 'approved' | 'rejected'
@@ -155,20 +158,57 @@ export default function SuperAdminPage() {
 
   // Handle university approval
   const handleApproval = async (signup: UniversitySignup) => {
-    if (!accountAddress) {
-      toast({
-        title: "Super Admin Wallet Required for On-Chain Signing",
-        description: "On-chain role assignment still requires connecting the Super Admin Algorand wallet via Connect Wallet.",
-        variant: "destructive",
-      })
+    // Walletless registration requests are approved directly via Google-auth super admin session.
+    if (!signup.walletAddress || signup.walletAddress.trim() === '') {
+      setProcessingApproval(signup.id)
+      try {
+        const response = await fetch("/api/approve-university", {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            requestId: signup.id.toString(),
+          }),
+        })
+        const result = await response.json()
+        if (response.ok && result.success) {
+          setSignups(prev => prev.map(s =>
+            s.id === signup.id
+              ? {
+                  ...s,
+                  status: 'approved' as const,
+                  reviewedAt: new Date().toISOString(),
+                  reviewedBy: result.approvedBy || adminSession.email || 'super-admin',
+                }
+              : s
+          ))
+          toast({
+            title: "University Approved",
+            description: `${signup.institutionName} has been approved.`,
+          })
+          await fetchSignups(activeTab === 'all' ? undefined : activeTab)
+        } else {
+          throw new Error(result.error || result.message || "Failed to approve university request")
+        }
+      } catch (error) {
+        console.error("Error during walletless approval:", error)
+        toast({
+          title: "Approval Failed",
+          description: error instanceof Error ? error.message : "Failed to approve university request. Please try again.",
+          variant: "destructive",
+        })
+      } finally {
+        setProcessingApproval(null)
+      }
       return
     }
 
-    // Validate that signup has a wallet address
-    if (!signup.walletAddress || signup.walletAddress.trim() === '') {
+    if (!accountAddress) {
       toast({
-        title: "Invalid Signup Data",
-        description: "This signup request is missing a wallet address. Please contact the applicant to resubmit their application.",
+        title: "Super Admin Wallet Required for On-Chain Signing",
+        description: "On-chain role assignment for wallet-based requests requires connecting the Super Admin Algorand wallet via Connect Wallet.",
         variant: "destructive",
       })
       return
@@ -536,9 +576,22 @@ export default function SuperAdminPage() {
                               </div>
                             </TableCell>
                             <TableCell>
-                              <div className="flex items-center space-x-1">
-                                <Mail className="h-3 w-3 text-muted-foreground" />
-                                <span className="text-sm">{signup.contactEmail}</span>
+                              <div className="space-y-0.5">
+                                {(signup.contactName || signup.contactTitle) && (
+                                  <div className="flex items-center space-x-1 text-sm font-medium">
+                                    <User className="h-3 w-3 text-muted-foreground shrink-0" />
+                                    <span>
+                                      {[signup.contactName, signup.contactTitle].filter(Boolean).join(" • ")}
+                                    </span>
+                                  </div>
+                                )}
+                                <div className="flex items-center space-x-1">
+                                  <Mail className="h-3 w-3 text-muted-foreground shrink-0" />
+                                  <span className="text-sm">{signup.contactEmail}</span>
+                                </div>
+                                {signup.contactPhone && (
+                                  <p className="text-xs text-muted-foreground">{signup.contactPhone}</p>
+                                )}
                               </div>
                             </TableCell>
                             <TableCell>
@@ -561,8 +614,8 @@ export default function SuperAdminPage() {
                                   {signup.walletAddress.slice(0, 8)}...{signup.walletAddress.slice(-6)}
                                 </code>
                               ) : (
-                                <Badge variant="destructive" className="text-xs">
-                                  Missing
+                                <Badge variant="secondary" className="text-xs">
+                                  Not required
                                 </Badge>
                               )}
                             </TableCell>

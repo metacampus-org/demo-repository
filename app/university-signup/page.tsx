@@ -1,191 +1,143 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { useWallet } from "@/contexts/wallet-context"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { Badge } from "@/components/ui/badge"
+import { TurnstileWidget } from "@/components/turnstile-widget"
 import { toast } from "@/hooks/use-toast"
-import { GraduationCap, Upload, AlertCircle, CheckCircle, Clock, XCircle, RefreshCw } from "lucide-react"
+import { isValidEduEmail, EDU_EMAIL_ERROR } from "@/lib/edu-email"
+import { GraduationCap, Upload, AlertCircle, CheckCircle, ArrowLeft } from "lucide-react"
 
 interface FormData {
   institutionName: string
-  contactEmail: string
   institutionWebsite: string
+  contactName: string
+  contactTitle: string
+  contactEmail: string
+  contactPhone: string
   verificationDocuments: string
 }
 
 interface FormErrors {
   institutionName?: string
-  contactEmail?: string
   institutionWebsite?: string
-  verificationDocuments?: string
+  contactName?: string
+  contactTitle?: string
+  contactEmail?: string
+  turnstile?: string
 }
 
-interface ExistingSignup {
-  id: number
-  walletAddress: string
-  institutionName: string
-  contactEmail: string
-  institutionWebsite: string
-  verificationDocuments: string[]
-  status: 'pending' | 'approved' | 'rejected'
-  submittedAt: string
-  reviewedAt?: string
-  reviewedBy?: string
-  rejectionReason?: string
+const INITIAL_FORM_DATA: FormData = {
+  institutionName: "",
+  institutionWebsite: "",
+  contactName: "",
+  contactTitle: "",
+  contactEmail: "",
+  contactPhone: "",
+  verificationDocuments: "",
 }
 
 export default function UniversitySignupPage() {
-  // University signup still signs the contract opt-in in the browser, so it keeps Pera Wallet.
-  const { isConnected, accountAddress, connectPeraWallet, optInToContract } = useWallet()
   const router = useRouter()
-  const [isOptingIn, setIsOptingIn] = useState(false)
 
-  // Check for existing signup when wallet connects
-  useEffect(() => {
-    if (isConnected && accountAddress) {
-      checkExistingSignup()
-    }
-  }, [isConnected, accountAddress])
-
-  // Check if user has an existing signup
-  const checkExistingSignup = async () => {
-    if (!accountAddress) return
-    
-    setIsLoadingStatus(true)
-    try {
-      const response = await fetch('/api/university-signups')
-      if (response.ok) {
-        const data = await response.json()
-        const userSignup = data.signups?.find((signup: ExistingSignup) => 
-          signup.walletAddress === accountAddress
-        )
-        setExistingSignup(userSignup || null)
-      }
-    } catch (error) {
-      console.error('Error checking existing signup:', error)
-    } finally {
-      setIsLoadingStatus(false)
-    }
-  }
-  
-  const [formData, setFormData] = useState<FormData>({
-    institutionName: "",
-    contactEmail: "",
-    institutionWebsite: "",
-    verificationDocuments: ""
-  })
-  
+  const [isFormOpen, setIsFormOpen] = useState(false)
+  const [formData, setFormData] = useState<FormData>(INITIAL_FORM_DATA)
   const [errors, setErrors] = useState<FormErrors>({})
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [turnstileToken, setTurnstileToken] = useState<string>("")
+  const [turnstileResetNonce, setTurnstileResetNonce] = useState(0)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isSubmitted, setIsSubmitted] = useState(false)
   const [requestId, setRequestId] = useState<string>("")
-  const [existingSignup, setExistingSignup] = useState<ExistingSignup | null>(null)
-  const [isLoadingStatus, setIsLoadingStatus] = useState(false)
 
-  // Validation function
+  const validateEmailField = (value: string): string | undefined => {
+    const trimmed = value.trim()
+    if (!trimmed) {
+      return "Official .edu contact email is required"
+    }
+    if (!isValidEduEmail(trimmed)) {
+      return EDU_EMAIL_ERROR
+    }
+    return undefined
+  }
+
   const validateForm = (): boolean => {
     const newErrors: FormErrors = {}
-    
+
     if (!formData.institutionName.trim()) {
       newErrors.institutionName = "Institution name is required"
     }
-    
-    if (!formData.contactEmail.trim()) {
-      newErrors.contactEmail = "Contact email is required"
-    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.contactEmail)) {
-      newErrors.contactEmail = "Please enter a valid email address"
-    }
-    
+
     if (!formData.institutionWebsite.trim()) {
       newErrors.institutionWebsite = "Institution website is required"
-    } else if (!/^https?:\/\/.+\..+/.test(formData.institutionWebsite)) {
-      newErrors.institutionWebsite = "Please enter a valid website URL (including http:// or https://)"
+    } else {
+      try {
+        const parsed = new URL(formData.institutionWebsite.trim())
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+          newErrors.institutionWebsite =
+            "Please enter a valid website URL (including http:// or https://)"
+        }
+      } catch {
+        newErrors.institutionWebsite =
+          "Please enter a valid website URL (including http:// or https://)"
+      }
     }
-    
+
+    if (!formData.contactName.trim()) {
+      newErrors.contactName = "Contact name is required"
+    }
+
+    if (!formData.contactTitle.trim()) {
+      newErrors.contactTitle = "Title / role is required"
+    }
+
+    const emailError = validateEmailField(formData.contactEmail)
+    if (emailError) {
+      newErrors.contactEmail = emailError
+    }
+
+    if (!turnstileToken) {
+      newErrors.turnstile = "Please complete the verification challenge before submitting."
+    }
+
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
   }
 
-  // Handle input changes
   const handleInputChange = (field: keyof FormData, value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }))
-    // Clear error when user starts typing
-    if (errors[field]) {
-      setErrors(prev => ({ ...prev, [field]: undefined }))
+    setFormData((prev) => ({ ...prev, [field]: value }))
+    setSubmitError(null)
+    if (field in errors) {
+      setErrors((prev) => ({ ...prev, [field]: undefined }))
     }
   }
 
-  // Get status badge information
-  const getStatusBadgeInfo = (status: string) => {
-    switch (status) {
-      case 'pending':
-        return { 
-          variant: 'outline' as const, 
-          icon: <Clock className="h-3 w-3" />, 
-          label: 'Pending Review' 
-        }
-      case 'approved':
-        return { 
-          variant: 'default' as const, 
-          icon: <CheckCircle className="h-3 w-3" />, 
-          label: 'Approved' 
-        }
-      case 'rejected':
-        return { 
-          variant: 'destructive' as const, 
-          icon: <XCircle className="h-3 w-3" />, 
-          label: 'Rejected' 
-        }
-      default:
-        return { 
-          variant: 'secondary' as const, 
-          icon: null, 
-          label: 'Unknown' 
-        }
+  const handleEmailBlur = () => {
+    if (formData.contactEmail.trim()) {
+      const emailError = validateEmailField(formData.contactEmail)
+      setErrors((prev) => ({ ...prev, contactEmail: emailError }))
     }
   }
 
-  // Format date for display
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    })
-  }
-
-  // Handle form submission
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
-    if (!isConnected || !accountAddress) {
-      toast({
-        title: "Wallet Required",
-        description: "Please connect your wallet before submitting the form.",
-        variant: "destructive",
-      })
-      return
-    }
-    
+    setSubmitError(null)
+
     if (!validateForm()) {
       toast({
         title: "Validation Error",
-        description: "Please fix the errors in the form before submitting.",
+        description: "Please fix the highlighted fields before submitting.",
         variant: "destructive",
       })
       return
     }
-    
+
     setIsSubmitting(true)
-    
+
     try {
       const response = await fetch("/api/university-signup", {
         method: "POST",
@@ -193,34 +145,48 @@ export default function UniversitySignupPage() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          walletAddress: accountAddress,
           institutionName: formData.institutionName.trim(),
-          contactEmail: formData.contactEmail.trim(),
           institutionWebsite: formData.institutionWebsite.trim(),
-          verificationDocuments: formData.verificationDocuments.trim() ? 
-            formData.verificationDocuments.split('\n').map(doc => doc.trim()).filter(doc => doc) : 
-            []
+          contactName: formData.contactName.trim(),
+          contactTitle: formData.contactTitle.trim(),
+          contactEmail: formData.contactEmail.trim(),
+          contactPhone: formData.contactPhone.trim() || undefined,
+          verificationDocuments: formData.verificationDocuments.trim()
+            ? formData.verificationDocuments
+                .split("\n")
+                .map((doc) => doc.trim())
+                .filter(Boolean)
+            : [],
+          turnstileToken,
         }),
       })
-      
+
       const result = await response.json()
-      
+
       if (response.ok && result.success) {
         setRequestId(result.requestId)
         setIsSubmitted(true)
-        
+
         toast({
           title: "Application Submitted",
-          description: "Your university signup request has been submitted successfully.",
+          description: "Your university registration request is pending review.",
         })
       } else {
-        throw new Error(result.message || "Failed to submit application")
+        const message = result.error || result.message || "Failed to submit application"
+        setSubmitError(message)
+        // Reset Turnstile token since tokens are single-use
+        setTurnstileToken("")
+        setTurnstileResetNonce((n) => n + 1)
+        throw new Error(message)
       }
     } catch (error) {
       console.error("Error submitting form:", error)
       toast({
         title: "Submission Failed",
-        description: error instanceof Error ? error.message : "Failed to submit application. Please try again.",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Failed to submit application. Please try again.",
         variant: "destructive",
       })
     } finally {
@@ -228,56 +194,63 @@ export default function UniversitySignupPage() {
     }
   }
 
-  // If form is submitted successfully, show confirmation
   if (isSubmitted) {
     return (
       <div className="min-h-screen bg-background py-12 px-4">
         <div className="container mx-auto max-w-2xl">
-          <Card className="border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-950">
+          <Card className="border-emerald-200 bg-emerald-50/70">
             <CardHeader className="text-center">
-              <CheckCircle className="h-16 w-16 text-green-600 mx-auto mb-4" />
-              <CardTitle className="text-2xl text-green-800 dark:text-green-200">
-                Application Submitted Successfully
+              <CheckCircle className="h-14 w-14 text-emerald-600 mx-auto mb-3" />
+              <CardTitle className="text-2xl text-emerald-900">
+                Registration Request Submitted
               </CardTitle>
-              <CardDescription className="text-green-700 dark:text-green-300">
-                Your university signup request has been received and is pending review.
+              <CardDescription className="text-emerald-800">
+                Your university registration request has been received and is pending review.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="bg-white dark:bg-gray-900 p-4 rounded-lg border">
-                <p className="text-sm text-muted-foreground mb-2">Request ID:</p>
-                <p className="font-mono text-sm bg-gray-100 dark:bg-gray-800 p-2 rounded">
-                  {requestId}
-                </p>
+              <div className="bg-card p-4 rounded-lg border border-border space-y-2">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Request ID</span>
+                  <span className="font-mono font-medium">{requestId}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Institution</span>
+                  <span className="font-medium">{formData.institutionName}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Contact Email</span>
+                  <span className="font-medium">{formData.contactEmail}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Status</span>
+                  <span className="font-medium text-primary">Pending Review</span>
+                </div>
               </div>
-              
+
               <div className="space-y-2">
-                <h4 className="font-semibold text-green-800 dark:text-green-200">What happens next?</h4>
-                <ul className="text-sm text-green-700 dark:text-green-300 space-y-1">
-                  <li>• Your application will be reviewed by our administrators</li>
-                  <li>• You will be notified of the decision via the contact email provided</li>
-                  <li>• If approved, your wallet will be granted university administrator privileges</li>
-                  <li>• You can then access the admin panel to manage student records</li>
+                <h4 className="font-semibold text-emerald-900">What happens next?</h4>
+                <ul className="text-sm text-emerald-800 space-y-1">
+                  <li>• Our administrators will review your institution&apos;s request</li>
+                  <li>• Updates will be sent to {formData.contactEmail}</li>
+                  <li>• Once approved, you can sign in to manage student records on metaCAMPUS</li>
                 </ul>
               </div>
-              
+
               <div className="flex gap-4 pt-4">
-                <Button 
-                  onClick={() => router.push("/")}
-                  className="flex-1"
-                >
+                <Button onClick={() => router.push("/")} className="flex-1">
                   Return to Home
                 </Button>
-                <Button 
+                <Button
                   variant="outline"
                   onClick={() => {
                     setIsSubmitted(false)
-                    setFormData({
-                      institutionName: "",
-                      contactEmail: "",
-                      institutionWebsite: "",
-                      verificationDocuments: ""
-                    })
+                    setIsFormOpen(false)
+                    setFormData(INITIAL_FORM_DATA)
+                    setErrors({})
+                    setSubmitError(null)
+                    setTurnstileToken("")
+                    setTurnstileResetNonce((n) => n + 1)
                     setRequestId("")
                   }}
                   className="flex-1"
@@ -293,292 +266,239 @@ export default function UniversitySignupPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background py-12 px-4">
+    <div className="min-h-screen bg-background py-10 px-4">
       <div className="container mx-auto max-w-2xl">
         <Card>
-          <CardHeader className="text-center">
-            <GraduationCap className="h-16 w-16 text-primary mx-auto mb-4" />
-            <CardTitle className="text-3xl">University Registration</CardTitle>
-            <CardDescription className="text-lg">
-              Apply for administrative access to manage student records on metaCAMPUS
-            </CardDescription>
+          <CardHeader className="text-center pb-4">
+            <GraduationCap className="h-14 w-14 text-primary mx-auto mb-3" />
+            <h1 className="font-display text-2xl sm:text-3xl font-medium tracking-tight text-foreground">
+              Request administrative access to manage student records on metaCAMPUS
+            </h1>
           </CardHeader>
-          
+
           <CardContent>
-            {!isConnected ? (
+            {!isFormOpen ? (
               <div className="text-center space-y-6">
-                <div className="bg-secondary/70 border border-primary/25 rounded-xl p-5">
+                <div className="bg-muted/80 border border-border rounded-xl p-5">
                   <AlertCircle className="h-8 w-8 text-primary mx-auto mb-2" />
                   <p className="text-foreground font-semibold">
-                    Wallet Connection Required
+                    Registration Required
                   </p>
                   <p className="text-muted-foreground text-sm mt-1">
-                    University registration signs a smart-contract opt-in in the browser, so it uses Pera Wallet for now. Students sign in with mC Wallet.
+                    Submit your institution&apos;s official details and a .edu contact email for review. An administrator will verify your request before granting portal access.
                   </p>
                 </div>
-                
-                <Button onClick={connectPeraWallet} size="lg" className="w-full">
-                  Connect Pera Wallet
+
+                <Button
+                  type="button"
+                  onClick={() => setIsFormOpen(true)}
+                  size="lg"
+                  className="w-full"
+                >
+                  Connect with metaCAMPUS
                 </Button>
-                
-                <div className="text-left space-y-4 pt-6 border-t">
-                  <h4 className="font-semibold">Requirements for University Registration:</h4>
-                  <ul className="text-sm text-muted-foreground space-y-2">
-                    <li>• Valid Algorand wallet address</li>
-                    <li>• Official institution name and contact information</li>
-                    <li>• Institutional website for verification</li>
-                    <li>• Administrative approval from metaCAMPUS team</li>
+
+                <div className="text-left space-y-3 pt-5 border-t border-border">
+                  <h2 className="font-sans text-sm font-semibold text-foreground">
+                    Requirements for University Registration:
+                  </h2>
+                  <ul className="text-sm text-muted-foreground space-y-1.5">
+                    <li>• Official .edu email address for the institutional contact</li>
+                    <li>• Contact name, title/role, and institution details</li>
+                    <li>• Official institutional website for verification</li>
+                    <li>• Verification check and approval from the metaCAMPUS team</li>
                   </ul>
                 </div>
               </div>
             ) : (
-              <div className="space-y-6">
-                {/* Existing Signup Status */}
-                {isLoadingStatus ? (
-                  <div className="bg-gray-50 dark:bg-gray-900 border rounded-lg p-4">
-                    <div className="flex items-center space-x-2">
-                      <RefreshCw className="h-4 w-4 animate-spin" />
-                      <span className="text-sm text-muted-foreground">Checking signup status...</span>
-                    </div>
+              <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+                <div className="flex items-center justify-between border-b border-border pb-3">
+                  <div>
+                    <h2 className="font-sans text-base font-semibold text-foreground">
+                      University Registration Form
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      All requests are reviewed by a metaCAMPUS administrator.
+                    </p>
                   </div>
-                ) : existingSignup ? (
-                  <Card className={`border-2 ${
-                    existingSignup.status === 'pending' ? 'border-primary/30 bg-secondary/60' :
-                    existingSignup.status === 'approved' ? 'border-green-200 bg-green-50 dark:border-green-800 dark:bg-green-950' :
-                    'border-red-200 bg-red-50 dark:border-red-800 dark:bg-red-950'
-                  }`}>
-                    <CardHeader>
-                      <div className="flex items-center justify-between">
-                        <CardTitle className="text-lg">Existing Application</CardTitle>
-                        <Badge variant={getStatusBadgeInfo(existingSignup.status).variant}>
-                          {getStatusBadgeInfo(existingSignup.status).icon}
-                          <span className="ml-1">{getStatusBadgeInfo(existingSignup.status).label}</span>
-                        </Badge>
-                      </div>
-                      <CardDescription>
-                        You have already submitted a university registration request.
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                          <p className="text-sm font-medium text-muted-foreground">Institution</p>
-                          <p className="text-sm">{existingSignup.institutionName}</p>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-muted-foreground">Contact Email</p>
-                          <p className="text-sm">{existingSignup.contactEmail}</p>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-muted-foreground">Website</p>
-                          <p className="text-sm">{existingSignup.institutionWebsite}</p>
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium text-muted-foreground">Submitted</p>
-                          <p className="text-sm">{formatDate(existingSignup.submittedAt)}</p>
-                        </div>
-                      </div>
-
-                      {existingSignup.status === 'pending' && (
-                        <div className="space-y-3">
-                          <div className="bg-card border border-primary/25 rounded-lg p-3">
-                            <p className="text-foreground text-sm font-medium">
-                              Your application is under review
-                            </p>
-                            <p className="text-muted-foreground text-sm mt-1">
-                              Our administrators are reviewing your request. You will be notified once a decision is made.
-                            </p>
-                          </div>
-                          
-                          <div className="bg-blue-50 dark:bg-blue-900 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
-                            <p className="text-blue-800 dark:text-blue-200 text-sm font-medium">
-                              ⚠️ Action Required: Opt-in to Smart Contract
-                            </p>
-                            <p className="text-blue-700 dark:text-blue-300 text-sm mt-1">
-                              Before your application can be approved, you must opt-in to the metaCAMPUS smart contract. This is a one-time blockchain transaction.
-                            </p>
-                            <Button
-                              onClick={async () => {
-                                setIsOptingIn(true)
-                                try {
-                                  await optInToContract()
-                                } finally {
-                                  setIsOptingIn(false)
-                                }
-                              }}
-                              disabled={isOptingIn}
-                              className="mt-3 w-full"
-                              size="sm"
-                            >
-                              {isOptingIn ? 'Processing Opt-In...' : 'Opt-In to Smart Contract'}
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-
-                      {existingSignup.status === 'approved' && (
-                        <div className="bg-green-100 dark:bg-green-900 border border-green-200 dark:border-green-800 rounded-lg p-3">
-                          <p className="text-green-800 dark:text-green-200 text-sm font-medium">
-                            Congratulations! Your application has been approved
-                          </p>
-                          <p className="text-green-700 dark:text-green-300 text-sm mt-1">
-                            You now have university administrator privileges. You can access the admin panel to manage student records.
-                          </p>
-                          {existingSignup.reviewedAt && (
-                            <p className="text-green-600 dark:text-green-400 text-xs mt-2">
-                              Approved on {formatDate(existingSignup.reviewedAt)}
-                            </p>
-                          )}
-                        </div>
-                      )}
-
-                      {existingSignup.status === 'rejected' && (
-                        <div className="bg-red-100 dark:bg-red-900 border border-red-200 dark:border-red-800 rounded-lg p-3">
-                          <p className="text-red-800 dark:text-red-200 text-sm font-medium">
-                            Your application has been rejected
-                          </p>
-                          {existingSignup.rejectionReason && (
-                            <div className="mt-2">
-                              <p className="text-red-700 dark:text-red-300 text-sm font-medium">Reason:</p>
-                              <p className="text-red-700 dark:text-red-300 text-sm">{existingSignup.rejectionReason}</p>
-                            </div>
-                          )}
-                          {existingSignup.reviewedAt && (
-                            <p className="text-red-600 dark:text-red-400 text-xs mt-2">
-                              Rejected on {formatDate(existingSignup.reviewedAt)}
-                            </p>
-                          )}
-                          <div className="mt-3">
-                            <p className="text-red-700 dark:text-red-300 text-sm font-medium">What you can do:</p>
-                            <ul className="text-red-700 dark:text-red-300 text-sm mt-1 space-y-1">
-                              <li>• Review the rejection reason above</li>
-                              <li>• Address the issues mentioned</li>
-                              <li>• Submit a new application with corrected information</li>
-                              <li>• Contact support if you need clarification</li>
-                            </ul>
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="flex gap-2 pt-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={checkExistingSignup}
-                          disabled={isLoadingStatus}
-                        >
-                          <RefreshCw className={`h-3 w-3 mr-1 ${isLoadingStatus ? 'animate-spin' : ''}`} />
-                          Refresh Status
-                        </Button>
-                        {existingSignup.status === 'approved' && (
-                          <Button
-                            size="sm"
-                            onClick={() => router.push('/university-admin')}
-                          >
-                            Go to Admin Panel
-                          </Button>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                ) : null}
-
-                {/* Show form only if no existing signup or if rejected */}
-                {(!existingSignup || existingSignup.status === 'rejected') && (
-                  <form onSubmit={handleSubmit} className="space-y-6">
-                <div className="bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
-                  <p className="text-blue-800 dark:text-blue-200 text-sm">
-                    <strong>Connected Wallet:</strong> {accountAddress}
-                  </p>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setIsFormOpen(false)
+                      setSubmitError(null)
+                    }}
+                  >
+                    <ArrowLeft className="h-4 w-4 mr-1" />
+                    Back
+                  </Button>
                 </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="institutionName">
-                    Institution Name <span className="text-red-500">*</span>
-                  </Label>
-                  <Input
-                    id="institutionName"
-                    type="text"
-                    placeholder="e.g., University of Technology"
-                    value={formData.institutionName}
-                    onChange={(e) => handleInputChange("institutionName", e.target.value)}
-                    className={errors.institutionName ? "border-red-500" : ""}
-                  />
-                  {errors.institutionName && (
-                    <p className="text-red-500 text-sm">{errors.institutionName}</p>
-                  )}
+
+                {submitError && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+                  >
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>{submitError}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="institutionName">
+                      Institution Name <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="institutionName"
+                      type="text"
+                      placeholder="e.g., University of Technology"
+                      value={formData.institutionName}
+                      onChange={(e) => handleInputChange("institutionName", e.target.value)}
+                      className={errors.institutionName ? "border-destructive" : ""}
+                    />
+                    {errors.institutionName && (
+                      <p className="text-destructive text-xs">{errors.institutionName}</p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="institutionWebsite">
+                      Institution Website <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="institutionWebsite"
+                      type="url"
+                      placeholder="https://www.university.edu"
+                      value={formData.institutionWebsite}
+                      onChange={(e) => handleInputChange("institutionWebsite", e.target.value)}
+                      className={errors.institutionWebsite ? "border-destructive" : ""}
+                    />
+                    {errors.institutionWebsite && (
+                      <p className="text-destructive text-xs">{errors.institutionWebsite}</p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="contactName">
+                      Contact Name <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="contactName"
+                      type="text"
+                      placeholder="e.g., Dr. Jane Smith"
+                      value={formData.contactName}
+                      onChange={(e) => handleInputChange("contactName", e.target.value)}
+                      className={errors.contactName ? "border-destructive" : ""}
+                    />
+                    {errors.contactName && (
+                      <p className="text-destructive text-xs">{errors.contactName}</p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="contactTitle">
+                      Title / Role <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="contactTitle"
+                      type="text"
+                      placeholder="e.g., University Registrar"
+                      value={formData.contactTitle}
+                      onChange={(e) => handleInputChange("contactTitle", e.target.value)}
+                      className={errors.contactTitle ? "border-destructive" : ""}
+                    />
+                    {errors.contactTitle && (
+                      <p className="text-destructive text-xs">{errors.contactTitle}</p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="contactEmail">
+                      Official .edu Email <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="contactEmail"
+                      type="email"
+                      placeholder="registrar@university.edu"
+                      value={formData.contactEmail}
+                      onChange={(e) => handleInputChange("contactEmail", e.target.value)}
+                      onBlur={handleEmailBlur}
+                      aria-invalid={Boolean(errors.contactEmail)}
+                      className={errors.contactEmail ? "border-destructive" : ""}
+                    />
+                    {errors.contactEmail && (
+                      <p role="alert" className="text-destructive text-xs">
+                        {errors.contactEmail}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="contactPhone">
+                      Phone Number (Optional)
+                    </Label>
+                    <Input
+                      id="contactPhone"
+                      type="tel"
+                      placeholder="e.g., +1 (555) 123-4567"
+                      value={formData.contactPhone}
+                      onChange={(e) => handleInputChange("contactPhone", e.target.value)}
+                    />
+                  </div>
                 </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="contactEmail">
-                    Contact Email <span className="text-red-500">*</span>
-                  </Label>
-                  <Input
-                    id="contactEmail"
-                    type="email"
-                    placeholder="admin@university.edu"
-                    value={formData.contactEmail}
-                    onChange={(e) => handleInputChange("contactEmail", e.target.value)}
-                    className={errors.contactEmail ? "border-red-500" : ""}
-                  />
-                  {errors.contactEmail && (
-                    <p className="text-red-500 text-sm">{errors.contactEmail}</p>
-                  )}
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="institutionWebsite">
-                    Institution Website <span className="text-red-500">*</span>
-                  </Label>
-                  <Input
-                    id="institutionWebsite"
-                    type="url"
-                    placeholder="https://www.university.edu"
-                    value={formData.institutionWebsite}
-                    onChange={(e) => handleInputChange("institutionWebsite", e.target.value)}
-                    className={errors.institutionWebsite ? "border-red-500" : ""}
-                  />
-                  {errors.institutionWebsite && (
-                    <p className="text-red-500 text-sm">{errors.institutionWebsite}</p>
-                  )}
-                </div>
-                
-                <div className="space-y-2">
+
+                <div className="space-y-1.5">
                   <Label htmlFor="verificationDocuments">
-                    Verification Documents (Optional)
+                    Verification Documents / Notes (Optional)
                   </Label>
                   <Textarea
                     id="verificationDocuments"
-                    placeholder="List any verification documents or additional information (one per line)&#10;e.g.:&#10;Accreditation Certificate&#10;Official Registration Document&#10;Contact Person: Dr. Smith, Registrar"
+                    placeholder="List any accreditation links, office details, or verification documents (one per line)"
                     value={formData.verificationDocuments}
                     onChange={(e) => handleInputChange("verificationDocuments", e.target.value)}
-                    rows={4}
+                    rows={3}
                   />
                   <p className="text-xs text-muted-foreground">
                     <Upload className="h-3 w-3 inline mr-1" />
-                    Document upload functionality will be available in a future update
+                    Provide links or document names to help our administrators verify your institution
                   </p>
                 </div>
-                
-                <div className="bg-gray-50 dark:bg-gray-900 rounded-lg p-4">
-                  <h4 className="font-semibold mb-2">Review Process</h4>
-                  <p className="text-sm text-muted-foreground">
-                    Your application will be reviewed by our administrators. You will receive a notification 
-                    once your request has been approved or if additional information is needed.
-                  </p>
+
+                <div className="space-y-2">
+                  <Label>
+                    Security Verification <span className="text-destructive">*</span>
+                  </Label>
+                  <TurnstileWidget
+                    onVerify={(token) => {
+                      setTurnstileToken(token)
+                      setErrors((prev) => ({ ...prev, turnstile: undefined }))
+                    }}
+                    onExpire={() => setTurnstileToken("")}
+                    onError={() => {
+                      setTurnstileToken("")
+                      setErrors((prev) => ({
+                        ...prev,
+                        turnstile: "Verification challenge encountered an error. Please retry.",
+                      }))
+                    }}
+                    resetNonce={turnstileResetNonce}
+                  />
+                  {errors.turnstile && (
+                    <p className="text-destructive text-xs">{errors.turnstile}</p>
+                  )}
                 </div>
-                
-                    <Button 
-                      type="submit" 
-                      className="w-full" 
-                      size="lg"
-                      disabled={isSubmitting}
-                    >
-                      {isSubmitting ? "Submitting Application..." : "Submit University Application"}
-                    </Button>
-                  </form>
-                )}
-              </div>
+
+                <Button
+                  type="submit"
+                  className="w-full"
+                  size="lg"
+                  disabled={isSubmitting || !turnstileToken}
+                >
+                  {isSubmitting ? "Submitting Request..." : "Submit Registration Request"}
+                </Button>
+              </form>
             )}
           </CardContent>
         </Card>

@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import crypto from 'crypto';
 import path from 'path';
 import fs from 'fs';
+import { isValidEduEmail, EDU_EMAIL_ERROR } from './edu-email';
 
 // Type definitions
 export interface Course {
@@ -23,9 +24,12 @@ export interface TranscriptRecord {
 
 export interface UniversitySignupRecord {
   id?: number;
-  walletAddress: string;
+  walletAddress?: string | null;
   institutionName: string;
+  contactName?: string | null;
+  contactTitle?: string | null;
   contactEmail: string;
+  contactPhone?: string | null;
   institutionWebsite: string;
   verificationDocuments?: string[];
   status: 'pending' | 'approved' | 'rejected';
@@ -43,7 +47,7 @@ export class SQLiteService {
   private dbPath: string;
 
   constructor(dbPath?: string) {
-    this.dbPath = dbPath || path.join(process.cwd(), 'data', 'metacampus.db');
+    this.dbPath = dbPath || process.env.SQLITE_DB_PATH || path.join(process.cwd(), 'data', 'metacampus.db');
     this.initializeDatabase();
   }
 
@@ -78,13 +82,16 @@ export class SQLiteService {
       )
     `);
     
-    // Create university_signups table
+    // Create university_signups table (walletAddress is optional for walletless signups)
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS university_signups (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        walletAddress TEXT NOT NULL,
+        walletAddress TEXT,
         institutionName TEXT NOT NULL,
+        contactName TEXT,
+        contactTitle TEXT,
         contactEmail TEXT NOT NULL,
+        contactPhone TEXT,
         institutionWebsite TEXT NOT NULL,
         verificationDocuments TEXT,
         status TEXT NOT NULL DEFAULT 'pending',
@@ -94,6 +101,74 @@ export class SQLiteService {
         rejectionReason TEXT
       )
     `);
+
+    // Migrate existing university_signups tables if walletAddress is NOT NULL or new contact columns are missing
+    const columns = this.db.prepare('PRAGMA table_info(university_signups)').all() as Array<{
+      name: string;
+      notnull: number;
+    }>;
+    const colMap = new Map(columns.map((c) => [c.name, c]));
+    const walletCol = colMap.get('walletAddress');
+
+    if (walletCol && walletCol.notnull === 1) {
+      const migrate = this.db.transaction(() => {
+        this.db.exec(`
+          CREATE TABLE university_signups_migrated (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            walletAddress TEXT,
+            institutionName TEXT NOT NULL,
+            contactName TEXT,
+            contactTitle TEXT,
+            contactEmail TEXT NOT NULL,
+            contactPhone TEXT,
+            institutionWebsite TEXT NOT NULL,
+            verificationDocuments TEXT,
+            status TEXT NOT NULL DEFAULT 'pending',
+            submittedAt TEXT NOT NULL,
+            reviewedAt TEXT,
+            reviewedBy TEXT,
+            rejectionReason TEXT
+          )
+        `);
+        const selectCols = [
+          'id',
+          'walletAddress',
+          'institutionName',
+          colMap.has('contactName') ? 'contactName' : 'NULL AS contactName',
+          colMap.has('contactTitle') ? 'contactTitle' : 'NULL AS contactTitle',
+          'contactEmail',
+          colMap.has('contactPhone') ? 'contactPhone' : 'NULL AS contactPhone',
+          'institutionWebsite',
+          'verificationDocuments',
+          'status',
+          'submittedAt',
+          'reviewedAt',
+          'reviewedBy',
+          'rejectionReason',
+        ].join(', ');
+        this.db.exec(`
+          INSERT INTO university_signups_migrated (
+            id, walletAddress, institutionName, contactName, contactTitle,
+            contactEmail, contactPhone, institutionWebsite, verificationDocuments,
+            status, submittedAt, reviewedAt, reviewedBy, rejectionReason
+          )
+          SELECT ${selectCols} FROM university_signups
+        `);
+        this.db.exec('DROP TABLE university_signups');
+        this.db.exec('ALTER TABLE university_signups_migrated RENAME TO university_signups');
+      });
+      migrate();
+    } else {
+      if (!colMap.has('contactName')) {
+        this.db.exec('ALTER TABLE university_signups ADD COLUMN contactName TEXT');
+      }
+      if (!colMap.has('contactTitle')) {
+        this.db.exec('ALTER TABLE university_signups ADD COLUMN contactTitle TEXT');
+      }
+      if (!colMap.has('contactPhone')) {
+        this.db.exec('ALTER TABLE university_signups ADD COLUMN contactPhone TEXT');
+      }
+    }
     
     // Create indexes for performance
     this.db.exec(`
@@ -104,6 +179,11 @@ export class SQLiteService {
     this.db.exec(`
       CREATE INDEX IF NOT EXISTS idx_signups_wallet 
       ON university_signups(walletAddress)
+    `);
+
+    this.db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_signups_email
+      ON university_signups(contactEmail)
     `);
     
     this.db.exec(`
@@ -146,9 +226,6 @@ export class SQLiteService {
    * Validate university signup record
    */
   private validateSignupRecord(record: Partial<UniversitySignupRecord>): void {
-    if (!record.walletAddress) {
-      throw new Error('Wallet address is required');
-    }
     if (!record.institutionName) {
       throw new Error('Institution name is required');
     }
@@ -159,15 +236,17 @@ export class SQLiteService {
       throw new Error('Institution website is required');
     }
     
-    // Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(record.contactEmail)) {
-      throw new Error('Invalid email format');
+    // Validate strict .edu email format
+    if (!isValidEduEmail(record.contactEmail)) {
+      throw new Error(EDU_EMAIL_ERROR);
     }
     
-    // Validate website URL format
+    // Validate website URL format (http/https)
     try {
-      new URL(record.institutionWebsite);
+      const parsed = new URL(record.institutionWebsite);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        throw new Error('Invalid protocol');
+      }
     } catch {
       throw new Error('Invalid website URL format');
     }
@@ -330,18 +409,24 @@ export class SQLiteService {
       INSERT INTO university_signups (
         walletAddress,
         institutionName,
+        contactName,
+        contactTitle,
         contactEmail,
+        contactPhone,
         institutionWebsite,
         verificationDocuments,
         status,
         submittedAt
-      ) VALUES (?, ?, ?, ?, ?, 'pending', ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)
     `);
     
     const result = stmt.run(
-      data.walletAddress,
+      data.walletAddress || null,
       data.institutionName,
+      data.contactName || null,
+      data.contactTitle || null,
       data.contactEmail,
+      data.contactPhone || null,
       data.institutionWebsite,
       documentsJson,
       now
@@ -446,6 +531,25 @@ export class SQLiteService {
     const stmt = this.db.prepare('SELECT * FROM university_signups WHERE walletAddress = ? ORDER BY submittedAt DESC');
     const rows = stmt.all(walletAddress) as any[];
     
+    return rows.map(row => ({
+      ...row,
+      verificationDocuments: row.verificationDocuments ? JSON.parse(row.verificationDocuments) : undefined
+    }));
+  }
+
+  /**
+   * Get all signup requests for a specific contact email (case-insensitive)
+   */
+  getSignupsByEmail(contactEmail: string): UniversitySignupRecord[] {
+    if (!contactEmail) {
+      throw new Error('Contact email is required');
+    }
+
+    const stmt = this.db.prepare(
+      'SELECT * FROM university_signups WHERE LOWER(contactEmail) = LOWER(?) ORDER BY submittedAt DESC'
+    );
+    const rows = stmt.all(contactEmail.trim()) as any[];
+
     return rows.map(row => ({
       ...row,
       verificationDocuments: row.verificationDocuments ? JSON.parse(row.verificationDocuments) : undefined

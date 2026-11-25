@@ -39,9 +39,12 @@ export async function GET(request: NextRequest) {
 
     const formattedSignups = signups.map((signup) => ({
       id: signup.id,
-      walletAddress: signup.walletAddress,
+      walletAddress: signup.walletAddress || null,
       institutionName: signup.institutionName,
+      contactName: signup.contactName || null,
+      contactTitle: signup.contactTitle || null,
       contactEmail: signup.contactEmail,
+      contactPhone: signup.contactPhone || null,
       institutionWebsite: signup.institutionWebsite,
       verificationDocuments: signup.verificationDocuments || [],
       status: signup.status,
