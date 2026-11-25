@@ -68,26 +68,7 @@ See `RISK.md` and `SECURITY.md`. Phase 1–2 work on this demo includes locked s
 
 ---
 
-## Developer wiki
-
-| Developer | Username |
-|-----------|----------|
-| Charles | charles |
-| Rohan | rohans |
-| Tyler | tyler.rosa |
-| George | george |
-
-### Branches
-
-Name feature work after the developer (e.g. `metacampus-george`) so ownership is obvious. Prefer one active personal branch; avoid a forest of one-off names. Merges to `master` go through SCRUM review (Product / leadership checks as agreed by the team).
-
-### Environments
-
-Local → reviewed merge → any shared demo/dev hosts. Do not treat a shared EC2 or Vercel preview as production for real student data. Contact info@metacampus.org for access questions; keep any SSH or API keys offline where possible.
-
-For solution-architecture detail beyond this README, contact Alfred Armendariz (alfred@metacampus.org).
-
-### Local TestNet emulation (institution side)
+## Local TestNet emulation (institution side)
 
 To run a local AVM that emulates TestNet for the five demo campuses, see `localnet/README.md`. Start AlgoKit LocalNet, copy `.env.localnet.example` to `.env.local`, then run `npm run localnet:deploy`. The app still defaults to public TestNet when those env vars are unset. Do not use `public/deploy.html` for LocalNet (it is hardcoded to TestNet).
 
