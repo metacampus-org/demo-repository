@@ -1,4 +1,4 @@
-// MetaCAMPUS Browser Storage Service - localStorage with JSON backup
+// metaCAMPUS Browser Storage Service - localStorage with JSON backup
 import { StudentRecord, TranscriptData, CourseRecord } from './transcript-service'
 import { UserRecord, UniversitySignupRequest } from './auth-service'
 
@@ -43,7 +43,7 @@ class FileStorageService {
     return {
       version: this.version,
       timestamp: new Date().toISOString(),
-      exportedBy: "MetaCAMPUS Storage Service",
+      exportedBy: "metaCAMPUS Storage Service",
       summary: {
         totalStudents: 0,
         totalTranscripts: 0,

@@ -156,7 +156,7 @@ export function WalletProvider({ children }: WalletProviderProps) {
             // Don't auto opt-in, let user do it manually
             toast({
               title: "Action Required",
-              description: "Please opt-in to the MetaCAMPUS smart contract to continue.",
+              description: "Please opt-in to the metaCAMPUS smart contract to continue.",
               variant: "default",
             })
           } else {

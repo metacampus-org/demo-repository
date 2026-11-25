@@ -299,7 +299,7 @@ export default function UniversitySignupPage() {
             <GraduationCap className="h-16 w-16 text-primary mx-auto mb-4" />
             <CardTitle className="text-3xl">University Registration</CardTitle>
             <CardDescription className="text-lg">
-              Apply for administrative access to manage student records on MetaCAMPUS
+              Apply for administrative access to manage student records on metaCAMPUS
             </CardDescription>
           </CardHeader>
           
@@ -326,7 +326,7 @@ export default function UniversitySignupPage() {
                     <li>• Valid Algorand wallet address</li>
                     <li>• Official institution name and contact information</li>
                     <li>• Institutional website for verification</li>
-                    <li>• Administrative approval from MetaCAMPUS team</li>
+                    <li>• Administrative approval from metaCAMPUS team</li>
                   </ul>
                 </div>
               </div>
@@ -394,7 +394,7 @@ export default function UniversitySignupPage() {
                               ⚠️ Action Required: Opt-in to Smart Contract
                             </p>
                             <p className="text-blue-700 dark:text-blue-300 text-sm mt-1">
-                              Before your application can be approved, you must opt-in to the MetaCAMPUS smart contract. This is a one-time blockchain transaction.
+                              Before your application can be approved, you must opt-in to the metaCAMPUS smart contract. This is a one-time blockchain transaction.
                             </p>
                             <Button
                               onClick={async () => {
