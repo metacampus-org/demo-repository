@@ -74,4 +74,52 @@ To run a local AVM that emulates TestNet for the five demo campuses, see `localn
 
 ---
 
+## Admin Google sign-in (local)
+
+`/university-admin`, `/super-admin`, and the privileged admin APIs sit behind Google sign-in. A small proxy in `metacampus-auth/` handles the Google login on port 3001, checks the verified email against an allowlist, and forwards requests to the Next.js app on port 3000 with a signed admin session. If the allowlist is empty, every admin login is denied.
+
+**Google Cloud setup.** Create an OAuth 2.0 client of type *Web application* and add this authorized redirect URI:
+
+```
+http://localhost:3001/auth/google/callback
+```
+
+**Environment variables.** Copy `metacampus-auth/.env.example` to `metacampus-auth/.env` and fill in values locally. The proxy also reads the root `.env.local`, so you can keep everything there instead. Both files are gitignored; never commit real values.
+
+| Variable | Purpose |
+| --- | --- |
+| `GOOGLE_CLIENT_ID` | OAuth client ID |
+| `GOOGLE_CLIENT_SECRET` | OAuth client secret |
+| `GOOGLE_CALLBACK_URL` | `http://localhost:3001/auth/google/callback` |
+| `ADMIN_EMAIL_ALLOWLIST` | Comma-separated Google emails allowed into admin pages and APIs |
+| `SUPER_ADMIN_EMAIL_ALLOWLIST` | Optional subset allowed into `/super-admin` |
+| `AUTH_PROXY_SESSION_SECRET` | Session secret for the proxy (random, 32+ characters) |
+| `ADMIN_AUTH_SHARED_SECRET` | Shared signing secret; must be the same value in `metacampus-auth/.env` and the root `.env.local` |
+| `AUTH_PORT` | Proxy port (default `3001`) |
+| `NEXT_APP_URL` | Upstream Next.js URL (default `http://localhost:3000`) |
+| `AUTH_SERVER_URL` | Root `.env.local`: where the app sends admin logins (default `http://localhost:3001`) |
+| `ADMIN_SESSION_TTL_SEC` | Optional session lifetime in seconds (default `86400`) |
+| `AUTH_COOKIE_SECURE` | Optional; `true` behind HTTPS, `false` on localhost |
+
+In development the proxy falls back to built-in dev-only secrets when `AUTH_PROXY_SESSION_SECRET` or `ADMIN_AUTH_SHARED_SECRET` is unset; in production it refuses to start without them.
+
+**Run it (two terminals).**
+
+```bash
+# Terminal 1: Next.js app on http://localhost:3000
+npm install
+npm run dev
+```
+
+```bash
+# Terminal 2: auth proxy on http://localhost:3001
+cd metacampus-auth
+npm install
+node auth-server.js
+```
+
+Open the admin pages through the proxy at `http://localhost:3001` (for example `http://localhost:3001/university-admin`) and sign in with an allowlisted Google account. To check the proxy without Google, run `node metacampus-auth/test-auth.js`.
+
+---
+
 *metaCAMPUS — credentials on Algorand. Hashes show integrity; they are not a FERPA certification or legal opinion.*
