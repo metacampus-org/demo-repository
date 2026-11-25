@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSQLiteService } from '@/lib/sqlite-service'
 import { algorandClient } from '@/lib/algorand-client'
+import { requireAdminSession } from '@/lib/server-auth'
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAdminSession(request)
+    if (!auth.ok) return auth.response
+
     const { studentAddress, universityAddress, course, txId } = await request.json()
 
     // Validate required fields

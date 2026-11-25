@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { useWallet } from "@/contexts/wallet-context"
+import { useAdminSession } from "@/hooks/use-admin-session"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -70,6 +71,8 @@ export default function TranscriptManagementPage() {
   })
 
   const { isConnected, accountAddress } = useWallet()
+  const adminSession = useAdminSession()
+  const adminActor = accountAddress || adminSession.email || ""
 
   const handleVerifyStudent = async () => {
     if (!searchStudentHash.trim()) {
@@ -119,10 +122,10 @@ export default function TranscriptManagementPage() {
   }
 
   const handleOnboardStudentWithCourse = async () => {
-    if (!isConnected) {
+    if (!adminSession.authenticated && !isConnected) {
       toast({
-        title: "Wallet Required",
-        description: "Please connect your wallet to onboard students.",
+        title: "Admin Sign-In Required",
+        description: "Please sign in with Google as an admin to onboard students.",
         variant: "destructive"
       })
       return
@@ -159,7 +162,7 @@ export default function TranscriptManagementPage() {
           id: "UNIV001",
           name: "University College"
         },
-        accountAddress!
+        adminActor
       )
 
       setStudentHash(result.studentHash)
@@ -170,7 +173,7 @@ export default function TranscriptManagementPage() {
       await transcriptService.updateTranscript(
         result.studentHash,
         [courseWithGradePoints],
-        accountAddress!
+        adminActor
       )
       
       toast({
@@ -216,10 +219,10 @@ export default function TranscriptManagementPage() {
   }
 
   const handleUpdateTranscript = async () => {
-    if (!isConnected) {
+    if (!adminSession.authenticated && !isConnected) {
       toast({
-        title: "Wallet Required",
-        description: "Please connect your wallet to update transcripts.",
+        title: "Admin Sign-In Required",
+        description: "Please sign in with Google as an admin to update transcripts.",
         variant: "destructive"
       })
       return
@@ -253,7 +256,7 @@ export default function TranscriptManagementPage() {
       const result = await transcriptService.updateTranscript(
         searchStudentHash,
         courseRecords,
-        accountAddress!
+        adminActor
       )
 
       toast({
@@ -552,7 +555,7 @@ export default function TranscriptManagementPage() {
               <div className="flex justify-end">
                 <Button 
                   onClick={handleOnboardStudentWithCourse} 
-                  disabled={isLoading || !isConnected}
+                  disabled={isLoading || (!adminSession.authenticated && !isConnected)}
                   className="min-w-[250px]"
                 >
                   {isLoading ? "Onboarding..." : "Onboard Student with Course"}
@@ -641,7 +644,7 @@ export default function TranscriptManagementPage() {
                   ))}
                 </div>
                 <div className="mt-4">
-                  <Button onClick={handleUpdateTranscript} disabled={isLoading || !isConnected}>
+                  <Button onClick={handleUpdateTranscript} disabled={isLoading || (!adminSession.authenticated && !isConnected)}>
                     <Save className="h-4 w-4 mr-2" />
                     {isLoading ? "Updating..." : "Update Transcript"}
                   </Button>

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { useWallet } from "@/contexts/wallet-context"
+import { useAdminSession } from "@/hooks/use-admin-session"
 import { algorandClient } from "@/lib/algorand-client"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -30,7 +31,8 @@ interface UniversitySignup {
 }
 
 export default function SuperAdminPage() {
-  const { isConnected, accountAddress, isSuperAdmin, signTransactions } = useWallet()
+  const { accountAddress, signTransactions } = useWallet()
+  const adminSession = useAdminSession()
   const router = useRouter()
   
   const [signups, setSignups] = useState<UniversitySignup[]>([])
@@ -49,35 +51,31 @@ export default function SuperAdminPage() {
     isSubmitting: false
   })
 
-  // Check authorization
+  // Check Google admin authorization
   useEffect(() => {
-    if (!isConnected) {
-      toast({
-        title: "Authentication Required",
-        description: "Please connect your wallet to access the super admin dashboard.",
-        variant: "destructive",
-      })
-      router.push("/")
+    if (adminSession.isLoading) return
+
+    if (!adminSession.authenticated) {
+      window.location.assign("/auth/login?returnTo=/super-admin")
       return
     }
 
-    if (!isSuperAdmin()) {
+    if (!adminSession.isSuperAdmin) {
       toast({
         title: "Access Denied",
         description: "You don't have super admin privileges to access this page.",
         variant: "destructive",
       })
       router.push("/")
-      return
     }
-  }, [isConnected, isSuperAdmin, router])
+  }, [adminSession.isLoading, adminSession.authenticated, adminSession.isSuperAdmin, router])
 
   // Fetch signup requests
   const fetchSignups = async (status?: string) => {
     try {
       setIsLoading(true)
       const url = status ? `/api/university-signups?status=${status}` : '/api/university-signups'
-      const response = await fetch(url, {headers:{'x-wallet-address': accountAddress || ''}})
+      const response = await fetch(url, { credentials: 'include' })
       
       if (!response.ok) {
         throw new Error(`Failed to fetch signups: ${response.statusText}`)
@@ -100,10 +98,10 @@ export default function SuperAdminPage() {
 
   // Load signups on component mount and tab change
   useEffect(() => {
-    if (isConnected && isSuperAdmin()) {
+    if (adminSession.authenticated && adminSession.isSuperAdmin) {
       fetchSignups(activeTab === 'all' ? undefined : activeTab)
     }
-  }, [isConnected, isSuperAdmin, activeTab])
+  }, [adminSession.authenticated, adminSession.isSuperAdmin, activeTab])
 
   // Format date for display
   const formatDate = (dateString: string) => {
@@ -159,8 +157,8 @@ export default function SuperAdminPage() {
   const handleApproval = async (signup: UniversitySignup) => {
     if (!accountAddress) {
       toast({
-        title: "Authentication Required",
-        description: "Please connect your wallet to approve requests.",
+        title: "Super Admin Wallet Required for On-Chain Signing",
+        description: "On-chain role assignment still requires connecting the Super Admin Algorand wallet via Connect Wallet.",
         variant: "destructive",
       })
       return
@@ -204,6 +202,7 @@ export default function SuperAdminPage() {
       // Call API to update signup status with transaction ID
       const response = await fetch("/api/approve-university", {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
         },
@@ -275,7 +274,7 @@ export default function SuperAdminPage() {
 
   // Handle university rejection
   const handleRejection = async () => {
-    if (!accountAddress || !rejectionDialog.signup) {
+    if (!adminSession.authenticated || !rejectionDialog.signup) {
       return
     }
 
@@ -294,12 +293,13 @@ export default function SuperAdminPage() {
       // Call API to reject university with reason
       const response = await fetch("/api/reject-university", {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
           requestId: rejectionDialog.signup.id.toString(),
-          approverWallet: accountAddress,
+          approverWallet: accountAddress || undefined,
           rejectionReason: rejectionDialog.reason.trim()
         }),
       })
@@ -314,7 +314,7 @@ export default function SuperAdminPage() {
                 ...s, 
                 status: 'rejected' as const,
                 reviewedAt: new Date().toISOString(),
-                reviewedBy: accountAddress,
+                reviewedBy: result.rejectedBy || adminSession.email || accountAddress || 'super-admin',
                 rejectionReason: rejectionDialog.reason.trim()
               }
             : s
@@ -376,8 +376,19 @@ export default function SuperAdminPage() {
     })
   }
 
+  if (adminSession.isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4" />
+          <p className="text-muted-foreground">Verifying super admin session...</p>
+        </div>
+      </div>
+    )
+  }
+
   // Don't render if not authorized
-  if (!isConnected || !isSuperAdmin()) {
+  if (!adminSession.authenticated || !adminSession.isSuperAdmin) {
     return null
   }
 
@@ -396,10 +407,15 @@ export default function SuperAdminPage() {
             Manage university signup requests and system administration
           </p>
           
-          {/* Connected wallet info */}
-          <div className="mt-4 bg-muted/50 p-3 rounded-lg">
-            <p className="text-sm text-muted-foreground">Connected as Super Admin:</p>
-            <p className="font-mono text-sm font-medium">{accountAddress}</p>
+          {/* Signed-in admin info */}
+          <div className="mt-4 bg-muted/50 p-3 rounded-lg space-y-1">
+            <p className="text-sm text-muted-foreground">Signed in as Super Admin (Google):</p>
+            <p className="font-mono text-sm font-medium">{adminSession.email}</p>
+            {accountAddress && (
+              <p className="font-mono text-xs text-muted-foreground">
+                Connected signing wallet: {accountAddress}
+              </p>
+            )}
           </div>
         </div>
 

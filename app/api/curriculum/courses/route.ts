@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server"
+import { requireAdminSession } from "@/lib/server-auth"
 import type { CurriculumCourse } from "@/lib/curriculum-api"
 
 // Mock database - in production, this would connect to your actual database
@@ -71,6 +72,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAdminSession(request)
+    if (!auth.ok) return auth.response
+
     const courseData = await request.json()
 
     const newCourse: CurriculumCourse = {

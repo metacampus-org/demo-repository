@@ -1,19 +1,27 @@
 /**
- * Server-side authorization helpers for metaCAMPUS API routes (Phase 2)
+ * Server-side authorization helpers for metaCAMPUS API routes
  *
  * Design principles:
- * - Never trust a client-supplied wallet address alone for privileged actions.
- * - Prefer on-chain role checks via algorandClient.getUserRole / getSuperAdminAddress.
- * - Prefer a short-lived session token from /api/auth/challenge when available.
- * - Optional: require a signed challenge (nonce) for stronger proof of wallet ownership.
+ * - Never trust raw client-supplied wallet headers (`x-wallet-address`) or body wallet fields as proof of admin identity.
+ * - Admin routes authenticate via signed Google OAuth tokens/cookies issued by metacampus-auth
+ *   (`x-metacampus-admin-token` or `mc_admin_session`, HMAC-SHA256 with ADMIN_AUTH_SHARED_SECRET).
+ * - Wallet-based helpers accept only cryptographically signed Bearer session tokens from /api/auth/challenge.
  */
 
 import { NextRequest, NextResponse } from 'next/server'
 import { createHmac, timingSafeEqual } from 'crypto'
 import { algorandClient } from '@/lib/algorand-client'
+import {
+  verifyAdminFromRequestParts,
+  type AdminSessionPayload,
+} from '@/lib/admin-session-token'
 
 export type AuthResult =
-  | { ok: true; address: string; role: number; isSuperAdmin: boolean }
+  | { ok: true; address: string; role: number; isSuperAdmin: boolean; email?: string }
+  | { ok: false; response: NextResponse }
+
+export type AdminSessionAuthResult =
+  | { ok: true; session: AdminSessionPayload; email: string; isSuperAdmin: boolean }
   | { ok: false; response: NextResponse }
 
 function getSessionSecret(): string {
@@ -22,6 +30,54 @@ function getSessionSecret(): string {
     process.env.STORAGE_INTERNAL_KEY ||
     'dev-only-insecure-secret-change-me'
   )
+}
+
+/**
+ * Require a valid Google OAuth admin session (signed header from metacampus-auth
+ * or signed mc_admin_session cookie). Raw x-wallet-address is never accepted.
+ */
+export async function requireAdminSession(
+  request: NextRequest,
+  options: { requireSuperAdmin?: boolean } = {}
+): Promise<AdminSessionAuthResult> {
+  const result = await verifyAdminFromRequestParts(
+    request.headers,
+    (name) => request.cookies.get(name)?.value
+  )
+
+  if (!result.ok) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        {
+          success: false,
+          error: 'Admin authentication required. Sign in with an allowlisted Google account.',
+          reason: result.reason,
+        },
+        { status: 401 }
+      ),
+    }
+  }
+
+  if (options.requireSuperAdmin && !result.session.isSuperAdmin) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        {
+          success: false,
+          error: 'Super admin privileges required.',
+        },
+        { status: 403 }
+      ),
+    }
+  }
+
+  return {
+    ok: true,
+    session: result.session,
+    email: result.session.email,
+    isSuperAdmin: result.session.isSuperAdmin,
+  }
 }
 
 /** Verify a Bearer token issued by /api/auth/challenge */
@@ -44,12 +100,8 @@ export function verifySessionToken(
 }
 
 /**
- * Extract a claimed wallet address from the request.
- * Accepts (in order):
- *   1. Authorization: Bearer <session-token>  (preferred)
- *   2. Header `x-wallet-address`
- *   3. JSON body field walletAddress / approverWallet / universityAddress
- *   4. Query param `wallet`
+ * Extract a cryptographically verified wallet address from Authorization: Bearer <token>.
+ * Raw x-wallet-address headers, JSON body addresses, and query params are NOT trusted.
  */
 export async function extractClaimedAddress(request: NextRequest): Promise<string | null> {
   const authHeader = request.headers.get('authorization')
@@ -59,35 +111,37 @@ export async function extractClaimedAddress(request: NextRequest): Promise<strin
     if (verified.ok) return verified.address
   }
 
-  const header = request.headers.get('x-wallet-address')
-  if (header && header.length === 58) return header
-
-  try {
-    const clone = request.clone()
-    const body = await clone.json().catch(() => ({}))
-    const fromBody =
-      body.walletAddress ||
-      body.approverWallet ||
-      body.universityAddress ||
-      body.adminAddress ||
-      null
-    if (fromBody && typeof fromBody === 'string' && fromBody.length === 58) {
-      return fromBody
-    }
-  } catch {
-    // ignore
-  }
-
-  const q = request.nextUrl.searchParams.get('wallet')
-  if (q && q.length === 58) return q
-
   return null
 }
 
 /**
- * Require that the claimed address is the on-chain super admin.
+ * Require an authenticated super admin (Google OAuth session with super-admin privileges,
+ * or a signed /api/auth/challenge Bearer token belonging to the on-chain super admin).
  */
 export async function requireSuperAdmin(request: NextRequest): Promise<AuthResult> {
+  const adminSession = await verifyAdminFromRequestParts(
+    request.headers,
+    (name) => request.cookies.get(name)?.value
+  )
+  if (adminSession.ok) {
+    if (!adminSession.session.isSuperAdmin) {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          { success: false, error: 'Super admin privileges required' },
+          { status: 403 }
+        ),
+      }
+    }
+    return {
+      ok: true,
+      address: adminSession.session.email,
+      email: adminSession.session.email,
+      role: 1,
+      isSuperAdmin: true,
+    }
+  }
+
   const address = await extractClaimedAddress(request)
   if (!address) {
     return {
@@ -96,7 +150,7 @@ export async function requireSuperAdmin(request: NextRequest): Promise<AuthResul
         {
           success: false,
           error:
-            'Authentication required. Send Authorization: Bearer <token> from /api/auth/challenge, or x-wallet-address header.',
+            'Admin authentication required. Sign in with Google via the auth portal or present a signed Bearer token.',
         },
         { status: 401 }
       ),
@@ -136,9 +190,23 @@ export async function requireSuperAdmin(request: NextRequest): Promise<AuthResul
 }
 
 /**
- * Require university role (1) or super admin.
+ * Require university admin (Google OAuth admin session, or signed Bearer challenge token for role=1).
  */
 export async function requireUniversityOrSuperAdmin(request: NextRequest): Promise<AuthResult> {
+  const adminSession = await verifyAdminFromRequestParts(
+    request.headers,
+    (name) => request.cookies.get(name)?.value
+  )
+  if (adminSession.ok) {
+    return {
+      ok: true,
+      address: adminSession.session.email,
+      email: adminSession.session.email,
+      role: 1,
+      isSuperAdmin: adminSession.session.isSuperAdmin,
+    }
+  }
+
   const address = await extractClaimedAddress(request)
   if (!address) {
     return {
@@ -147,7 +215,7 @@ export async function requireUniversityOrSuperAdmin(request: NextRequest): Promi
         {
           success: false,
           error:
-            'Authentication required. Send Authorization: Bearer <token> from /api/auth/challenge, or x-wallet-address header.',
+            'Admin authentication required. Sign in with Google via the auth portal or present a signed Bearer token.',
         },
         { status: 401 }
       ),
@@ -186,12 +254,11 @@ export async function requireUniversityOrSuperAdmin(request: NextRequest): Promi
 
 /**
  * Optional stronger proof: require a signed nonce (when REQUIRE_SIGNED_CHALLENGE=true).
- * Prefer using the full flow: GET /api/auth/challenge → sign → POST → Bearer token.
+ * Prefer using the full flow: GET /api/auth/challenge -> sign -> POST -> Bearer token.
  */
 export function requireSignedChallenge(
   request: NextRequest
 ): { ok: true } | { ok: false; response: NextResponse } {
-  // Bearer session token already proves a prior successful challenge
   const authHeader = request.headers.get('authorization')
   if (authHeader?.startsWith('Bearer ')) {
     const verified = verifySessionToken(authHeader.slice(7).trim())
@@ -220,6 +287,5 @@ export function requireSignedChallenge(
     }
   }
 
-  // Headers present under enforce mode – accept for now; full verify lives in /api/auth/challenge POST
   return { ok: true }
 }

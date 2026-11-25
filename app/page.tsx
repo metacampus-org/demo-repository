@@ -5,9 +5,11 @@ import { Button } from "@/components/ui/button"
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Shield, GraduationCap, Zap, User, Clock, DollarSign, AlertTriangle } from "lucide-react"
 import { useWallet } from "@/contexts/wallet-context"
+import { useAdminSession } from "@/hooks/use-admin-session"
 
 export default function HomePage() {
   const { isConnected, isConnecting, isUniversity, isSuperAdmin } = useWallet()
+  const adminSession = useAdminSession()
 
   return (
     <div className="bg-background">
@@ -34,7 +36,7 @@ export default function HomePage() {
                 <div className="mr-2 h-4 w-4 animate-spin rounded-full border-b-2 border-white"></div>
                 Loading...
               </Button>
-            ) : isConnected && (isUniversity() || isSuperAdmin()) ? (
+            ) : adminSession.authenticated ? (
               <>
                 <Link href="/university-admin" className="w-full sm:w-auto">
                   <Button size="lg" className="w-full sm:w-auto text-base px-8">
@@ -42,7 +44,7 @@ export default function HomePage() {
                     Access University Portal
                   </Button>
                 </Link>
-                {isSuperAdmin() && (
+                {adminSession.isSuperAdmin && (
                   <Link href="/super-admin" className="w-full sm:w-auto">
                     <Button variant="outline" size="lg" className="w-full sm:w-auto text-base px-8">
                       <Shield className="mr-2 h-5 w-5" />
@@ -65,6 +67,12 @@ export default function HomePage() {
                     University Sign Up
                   </Button>
                 </Link>
+                <a href="/auth/login?returnTo=/university-admin" className="w-full sm:w-auto">
+                  <Button variant="outline" size="lg" className="w-full sm:w-auto text-base px-8">
+                    <Shield className="mr-2 h-5 w-5" />
+                    Admin Sign In (Google)
+                  </Button>
+                </a>
               </>
             )}
           </div>
@@ -72,12 +80,14 @@ export default function HomePage() {
           <p className="mt-5 text-xs sm:text-sm text-muted-foreground">
             {isConnecting ? (
               "Checking wallet connection..."
+            ) : adminSession.authenticated ? (
+              `Admin signed in via Google (${adminSession.email})`
             ) : isConnected && (isUniversity() || isSuperAdmin()) ? (
-              `University admin access granted • Role: ${isSuperAdmin() ? "Super Admin" : "University"}`
+              "Wallet role detected • Admin portals require Google Sign-In"
             ) : isConnected ? (
               "Connected as Student"
             ) : (
-              "Connect your wallet to get started • New users automatically get student access"
+              "Students: connect your wallet • Institution Admins: sign in with Google"
             )}
           </p>
         </div>

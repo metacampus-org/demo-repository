@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import Link from "next/link"
 import { useWallet } from "@/contexts/wallet-context"
+import { useAdminSession } from "@/hooks/use-admin-session"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -25,7 +26,8 @@ export default function AdminDashboard() {
   const [statusFilter, setStatusFilter] = useState<string>("all")
   const [badgeRequests, setBadgeRequests] = useState<any[]>([])
   const [isLoading, setIsLoading] = useState(false)
-  const { isConnected, accountAddress, userRole, isUniversity, isSuperAdmin } = useWallet()
+  const { accountAddress } = useWallet()
+  const adminSession = useAdminSession()
   const { toast } = useToast()
 
   // Load badge requests on component mount
@@ -45,34 +47,26 @@ export default function AdminDashboard() {
 
   // Approve badge request with blockchain integration
   const handleApproveBadge = async (requestId: string) => {
-    if (!accountAddress) {
+    if (!adminSession.authenticated) {
       toast({
-        title: "Wallet Not Connected",
-        description: "Please connect your wallet to approve badges.",
+        title: "Admin Sign-In Required",
+        description: "Please sign in with an allowlisted Google account to approve badges.",
         variant: "destructive"
       })
       return
     }
 
-    // Check if user has university role (1) or is super admin using smart contract
-    if (!isUniversity() && !isSuperAdmin()) {
-      toast({
-        title: "Access Denied",
-        description: "You do not have permission to approve badges. Only university administrators and super admins can approve badge requests.",
-        variant: "destructive"
-      })
-      return
-    }
+    const adminActor = accountAddress || adminSession.email || "google-admin"
 
     setIsLoading(true)
     try {
       console.log("🎓 STARTING BADGE APPROVAL PROCESS")
       console.log("Request ID:", requestId)
-      console.log("Admin Wallet:", accountAddress)
-      console.log("User Role:", userRole)
+      console.log("Admin Actor:", adminActor)
+      console.log("Admin Role:", adminSession.role)
       console.log("Timestamp:", new Date().toISOString())
 
-      const result = await badgeService.approveBadgeRequest(requestId, accountAddress)
+      const result = await badgeService.approveBadgeRequest(requestId, adminActor)
       
       console.log("🏆 BADGE APPROVAL SUCCESS!")
       console.log("🔐 Badge Hash (ON-CHAIN):", result.badgeHash)
@@ -328,14 +322,14 @@ export default function AdminDashboard() {
                           <div className="flex flex-col items-end gap-2">
                             <Button 
                               onClick={() => handleApproveBadge(request.id)}
-                              disabled={isLoading || !isConnected}
+                              disabled={isLoading || !adminSession.authenticated}
                               className="min-w-[120px]"
                             >
                               {isLoading ? "Approving..." : "Approve Badge"}
                             </Button>
-                            {(isUniversity() || isSuperAdmin()) && (
+                            {adminSession.authenticated && (
                               <span className="text-xs text-muted-foreground">
-                                Role: {isSuperAdmin() ? 'Super Admin' : 'University Admin'}
+                                {adminSession.email} ({adminSession.isSuperAdmin ? 'Super Admin' : 'University Admin'})
                               </span>
                             )}
                           </div>

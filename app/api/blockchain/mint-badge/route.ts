@@ -1,7 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server"
+import { requireAdminSession } from "@/lib/server-auth"
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAdminSession(request)
+    if (!auth.ok) return auth.response
+
     const { studentId, courseId, learningOutcomes, institutionId } = await request.json()
 
     if (!studentId || !courseId || !learningOutcomes || !institutionId) {

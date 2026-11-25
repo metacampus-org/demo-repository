@@ -1,11 +1,16 @@
 import { type NextRequest, NextResponse } from "next/server"
+import { requireAdminSession } from "@/lib/server-auth"
 
 export async function POST(request: NextRequest) {
   try {
-    const { requestId, adminAddress } = await request.json()
+    const auth = await requireAdminSession(request)
+    if (!auth.ok) return auth.response
 
-    if (!requestId || !adminAddress) {
-      return NextResponse.json({ error: "Request ID and Admin address are required" }, { status: 400 })
+    const { requestId, adminAddress } = await request.json()
+    const actor = adminAddress || auth.email
+
+    if (!requestId) {
+      return NextResponse.json({ error: "Request ID is required" }, { status: 400 })
     }
 
     // Generate mock transaction ID for demo
@@ -14,6 +19,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       txId,
+      approvedBy: actor,
       message: "Badge request approved on blockchain",
     })
   } catch (error) {

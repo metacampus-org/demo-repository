@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server"
+import { requireAdminSession } from "@/lib/server-auth"
 
 // This would be replaced with actual database queries in production
 const getCourseById = (courseId: string) => {
@@ -36,6 +37,9 @@ export async function GET(request: NextRequest, { params }: { params: { courseId
 
 export async function PUT(request: NextRequest, { params }: { params: { courseId: string } }) {
   try {
+    const auth = await requireAdminSession(request)
+    if (!auth.ok) return auth.response
+
     const updates = await request.json()
 
     // In production, this would update the database
@@ -54,6 +58,9 @@ export async function PUT(request: NextRequest, { params }: { params: { courseId
 
 export async function DELETE(request: NextRequest, { params }: { params: { courseId: string } }) {
   try {
+    const auth = await requireAdminSession(request)
+    if (!auth.ok) return auth.response
+
     // In production, this would delete from the database
     return NextResponse.json({ message: "Course deleted successfully" })
   } catch (error) {

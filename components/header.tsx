@@ -2,8 +2,9 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Shield, GraduationCap, User, Wifi, WifiOff } from "lucide-react"
+import { Shield, GraduationCap, User, Wifi, WifiOff, LogOut } from "lucide-react"
 import { useWallet } from "@/contexts/wallet-context"
+import { useAdminSession } from "@/hooks/use-admin-session"
 import { WalletButton } from "@/components/wallet-button"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
@@ -11,6 +12,7 @@ import { cn } from "@/lib/utils"
 export function Header() {
   const pathname = usePathname()
   const { userRole, isConnected, isSuperAdmin, accountAddress } = useWallet()
+  const adminSession = useAdminSession()
 
   // Get role display information
   const getRoleInfo = () => {
@@ -32,32 +34,31 @@ export function Header() {
 
   const roleInfo = getRoleInfo()
 
-  // Determine which navigation links to show based on user role
+  // Determine which navigation links to show based on admin Google session and wallet role
   const getNavLinks = () => {
-    if (!isConnected) {
-      // Show all links for unauthenticated users (they'll be redirected by route guards)
-      return [
-        { href: "/student", label: "Student Portal", icon: User },
-        { href: "/admin", label: "University Portal", icon: GraduationCap },
-      ]
+    const links: { href: string; label: string; icon: any }[] = []
+
+    if (adminSession.authenticated) {
+      links.push({ href: "/university-admin", label: "University Portal", icon: GraduationCap })
+      if (adminSession.isSuperAdmin) {
+        links.push({ href: "/super-admin", label: "Super Admin", icon: Shield })
+      }
+      if (isConnected && userRole === 0) {
+        links.push({ href: "/student", label: "Student Portal", icon: User })
+      }
+      return links
     }
 
-    const links = []
+    if (!isConnected) {
+      return [
+        { href: "/student", label: "Student Portal", icon: User },
+        { href: "/university-admin", label: "University Portal", icon: GraduationCap },
+      ]
+    }
 
     // Students see only student portal
     if (userRole === 0) {
       links.push({ href: "/student", label: "Student Portal", icon: User })
-    }
-
-    // University admins see admin portal
-    if (userRole === 1) {
-      links.push({ href: "/university-admin", label: "University Portal", icon: GraduationCap })
-    }
-
-    // Super admins see both admin portal and super admin dashboard
-    if (isSuperAdmin()) {
-      links.push({ href: "/university-admin", label: "University Portal", icon: GraduationCap })
-      links.push({ href: "/super-admin", label: "Super Admin", icon: Shield })
     }
 
     return links
@@ -159,6 +160,20 @@ export function Header() {
             )}
           </div>
           
+          {adminSession.authenticated && (
+            <div className="flex items-center gap-2">
+              <Badge variant="default" className="hidden lg:inline-flex">
+                {adminSession.email}
+              </Badge>
+              <a
+                href="/auth/logout"
+                className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Admin Sign Out</span>
+              </a>
+            </div>
+          )}
           <WalletButton />
         </div>
       </div>

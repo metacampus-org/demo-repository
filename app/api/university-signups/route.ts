@@ -1,23 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSQLiteService } from '@/lib/sqlite-service'
-import { requireSuperAdmin, requireSignedChallenge } from '@/lib/server-auth'
+import { requireAdminSession } from '@/lib/server-auth'
 
 /**
  * GET /api/university-signups
- * Lists university signup requests. Super-admin only (Phase 2).
- *
- * Auth:
- * - Header `x-wallet-address` (or body/query wallet) must match on-chain super admin
- * - Optional: set REQUIRE_SIGNED_CHALLENGE=true to also require x-wallet-signature + x-wallet-nonce
+ * Lists university signup requests. Super-admin only (Google OAuth allowlist session).
  */
 export async function GET(request: NextRequest) {
   try {
-    // Soft signed-challenge gate (enforced only when env flag is set)
-    const challenge = requireSignedChallenge(request)
-    if (!challenge.ok) return challenge.response
-
-    // Hard super-admin check via on-chain state
-    const auth = await requireSuperAdmin(request)
+    const auth = await requireAdminSession(request, { requireSuperAdmin: true })
     if (!auth.ok) return auth.response
 
     const { searchParams } = new URL(request.url)
@@ -65,7 +56,7 @@ export async function GET(request: NextRequest) {
       signups: formattedSignups,
       count: formattedSignups.length,
       filter: statusFilter || 'all',
-      authenticatedAs: auth.address,
+      authenticatedAs: auth.email,
     })
   } catch (error) {
     console.error('Error in university-signups API:', error)

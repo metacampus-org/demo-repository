@@ -1,17 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSQLiteService } from '@/lib/sqlite-service'
-import { algorandClient } from '@/lib/algorand-client'
+import { requireAdminSession } from '@/lib/server-auth'
 
 export async function POST(request: NextRequest) {
   try {
+    const auth = await requireAdminSession(request, { requireSuperAdmin: true })
+    if (!auth.ok) return auth.response
+
     const { requestId, approverWallet, rejectionReason } = await request.json()
+    const reviewedBy = auth.email || approverWallet
 
     // Validate required fields
-    if (!requestId || !approverWallet || !rejectionReason) {
+    if (!requestId || !rejectionReason) {
       return NextResponse.json(
         { 
           success: false, 
-          error: 'Missing required fields: requestId, approverWallet, rejectionReason' 
+          error: 'Missing required fields: requestId, rejectionReason' 
         },
         { status: 400 }
       )
@@ -88,32 +92,9 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Verify approver is super admin
-    try {
-      const superAdminAddress = await algorandClient.getSuperAdminAddress()
-      if (!superAdminAddress || approverWallet !== superAdminAddress) {
-        return NextResponse.json(
-          { 
-            success: false, 
-            error: 'Only super admin can reject university requests' 
-          },
-          { status: 403 }
-        )
-      }
-    } catch (error) {
-      console.error('Error verifying super admin:', error)
-      return NextResponse.json(
-        { 
-          success: false, 
-          error: 'Failed to verify super admin status' 
-        },
-        { status: 500 }
-      )
-    }
-
     // Update signup status to rejected in SQLite with rejection reason
     try {
-      sqliteService.updateSignupStatus(requestIdNum, 'rejected', approverWallet, rejectionReason.trim())
+      sqliteService.updateSignupStatus(requestIdNum, 'rejected', reviewedBy, rejectionReason.trim())
     } catch (error) {
       console.error('Error updating signup status:', error)
       return NextResponse.json(
@@ -132,7 +113,7 @@ export async function POST(request: NextRequest) {
       walletAddress: signupRequest.walletAddress,
       institutionName: signupRequest.institutionName,
       rejectionReason: rejectionReason.trim(),
-      rejectedBy: approverWallet,
+      rejectedBy: reviewedBy,
       rejectedAt: new Date().toISOString()
     })
 

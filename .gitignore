@@ -79,3 +79,8 @@ localnet/.keys.json
 localnet/seed/*
 !localnet/seed/sample-*.json
 !localnet/seed/README.md
+
+# Auth proxy env files
+.env
+metacampus-auth/.env
+metacampus-auth/.env*.local

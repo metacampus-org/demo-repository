@@ -1,27 +1,89 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { rateLimit, clientKey } from '@/lib/rate-limit'
+import { verifyAdminFromRequestParts } from '@/lib/admin-session-token'
+
+function isAdminPagePath(pathname: string): boolean {
+  return (
+    pathname === '/university-admin' ||
+    pathname.startsWith('/university-admin/') ||
+    pathname === '/super-admin' ||
+    pathname.startsWith('/super-admin/')
+  )
+}
+
+function isSuperAdminOnlyPath(pathname: string): boolean {
+  return (
+    pathname === '/super-admin' ||
+    pathname.startsWith('/super-admin/') ||
+    pathname === '/api/university-signups' ||
+    pathname.startsWith('/api/university-signups/') ||
+    pathname === '/api/approve-university' ||
+    pathname === '/api/reject-university'
+  )
+}
+
+function isPrivilegedAdminApiPath(pathname: string, method: string): boolean {
+  const upperMethod = method.toUpperCase()
+  if (
+    pathname === '/api/university-signups' ||
+    pathname.startsWith('/api/university-signups/') ||
+    pathname === '/api/approve-university' ||
+    pathname === '/api/reject-university' ||
+    pathname === '/api/update-transcript' ||
+    pathname === '/api/blockchain/approve-badge' ||
+    pathname === '/api/blockchain/mint-badge' ||
+    pathname.startsWith('/api/curriculum/sync/')
+  ) {
+    return true
+  }
+
+  if (
+    (pathname === '/api/curriculum/courses' || pathname.startsWith('/api/curriculum/courses/')) &&
+    upperMethod !== 'GET' &&
+    upperMethod !== 'HEAD'
+  ) {
+    return true
+  }
+
+  return false
+}
+
+function buildAuthRedirectUrl(request: NextRequest, pathSuffix: string): URL {
+  const configured = process.env.AUTH_SERVER_URL?.trim().replace(/\/$/, '')
+  if (configured) {
+    return new URL(`${configured}${pathSuffix}`)
+  }
+  if (request.headers.get('x-forwarded-host')) {
+    return new URL(pathSuffix, request.url)
+  }
+  if (process.env.NODE_ENV !== 'production') {
+    const authPort = process.env.AUTH_PORT || '3001'
+    return new URL(`http://localhost:${authPort}${pathSuffix}`)
+  }
+  return new URL(pathSuffix, request.url)
+}
 
 /**
- * Phase 1 + Phase 2 middleware
- *
+ * Middleware:
+ * - Rate limiting + request size guard on /api/*
+ * - Defense-in-depth admin auth gate on /university-admin*, /super-admin*, and privileged admin APIs
  * - Security headers
- * - Request size guard on /api/*
- * - In-memory rate limiting on /api/* (60 req/min per IP by default)
  */
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
 
   // Rate-limit API routes
   if (pathname.startsWith('/api/')) {
     const key = clientKey(request)
-    // Stricter limit on privileged / mutating endpoints
     const isPrivileged =
       pathname.startsWith('/api/approve-university') ||
       pathname.startsWith('/api/reject-university') ||
       pathname.startsWith('/api/university-signups') ||
       pathname.startsWith('/api/storage/') ||
       pathname.startsWith('/api/update-transcript') ||
+      pathname.startsWith('/api/blockchain/approve-badge') ||
+      pathname.startsWith('/api/blockchain/mint-badge') ||
       pathname.startsWith('/api/auth/')
 
     const limit = isPrivileged ? 20 : 60
@@ -44,13 +106,66 @@ export function middleware(request: NextRequest) {
       )
     }
 
-    // Simple request-size guard
     const contentLength = request.headers.get('content-length')
     if (contentLength && parseInt(contentLength, 10) > 5 * 1024 * 1024) {
       return NextResponse.json(
         { success: false, error: 'Request body too large' },
         { status: 413 }
       )
+    }
+
+    if (isPrivilegedAdminApiPath(pathname, request.method)) {
+      const adminAuth = await verifyAdminFromRequestParts(
+        request.headers,
+        (name) => request.cookies.get(name)?.value
+      )
+      if (!adminAuth.ok) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Admin authentication required. Sign in with Google at /auth/login.',
+            reason: adminAuth.reason,
+          },
+          { status: 401 }
+        )
+      }
+      if (isSuperAdminOnlyPath(pathname) && !adminAuth.session.isSuperAdmin) {
+        return NextResponse.json(
+          { success: false, error: 'Super admin privileges required.' },
+          { status: 403 }
+        )
+      }
+    }
+  } else if (
+    (pathname === '/auth/login' ||
+      pathname === '/auth/logout' ||
+      pathname === '/auth/google' ||
+      pathname === '/auth/unauthorized' ||
+      pathname === '/logout') &&
+    !request.headers.get('x-forwarded-host')
+  ) {
+    return NextResponse.redirect(
+      buildAuthRedirectUrl(request, `${pathname}${request.nextUrl.search}`)
+    )
+  } else if (isAdminPagePath(pathname)) {
+    const adminAuth = await verifyAdminFromRequestParts(
+      request.headers,
+      (name) => request.cookies.get(name)?.value
+    )
+    if (!adminAuth.ok) {
+      const returnTo = `${pathname}${request.nextUrl.search}`
+      const loginUrl = buildAuthRedirectUrl(
+        request,
+        `/auth/login?returnTo=${encodeURIComponent(returnTo)}`
+      )
+      return NextResponse.redirect(loginUrl)
+    }
+    if (isSuperAdminOnlyPath(pathname) && !adminAuth.session.isSuperAdmin) {
+      const unauthUrl = buildAuthRedirectUrl(
+        request,
+        '/auth/unauthorized?reason=super_admin_required'
+      )
+      return NextResponse.redirect(unauthUrl)
     }
   }
 

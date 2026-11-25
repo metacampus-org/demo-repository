@@ -1,7 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server"
+import { requireAdminSession } from "@/lib/server-auth"
 
 export async function POST(request: NextRequest, { params }: { params: { cmsType: string } }) {
   try {
+    const auth = await requireAdminSession(request)
+    if (!auth.ok) return auth.response
+
     const { cmsType } = params
 
     // Validate CMS type
