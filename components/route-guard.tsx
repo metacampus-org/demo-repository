@@ -10,6 +10,8 @@ interface RouteGuardProps {
   requireAuth?: boolean
   requireRole?: number | number[] // 0 = student, 1 = university
   fallbackPath?: string
+  /** Rendered instead of redirecting when sign-in is required and nobody is signed in. */
+  signedOutFallback?: React.ReactNode
 }
 
 export function RouteGuard({
@@ -17,8 +19,9 @@ export function RouteGuard({
   requireAuth = true,
   requireRole,
   fallbackPath = "/",
+  signedOutFallback,
 }: RouteGuardProps) {
-  const { accountAddress, userRole, isConnecting, isSuperAdmin, checkUserRole } = useWallet()
+  const { accountAddress, userRole, isConnecting, isRestoring, isSuperAdmin, checkUserRole } = useWallet()
   const router = useRouter()
   const [isAuthorized, setIsAuthorized] = useState(false)
   const [isCheckingAuth, setIsCheckingAuth] = useState(true)
@@ -27,8 +30,15 @@ export function RouteGuard({
     const checkAuthorization = async () => {
       setIsCheckingAuth(true)
       
-      // Wait for wallet connection check to complete
-      if (isConnecting) {
+      // Wait for wallet connection check / saved-session restore to complete
+      if (isConnecting || isRestoring) {
+        return
+      }
+
+      // Signed out but the page has its own sign-in screen (e.g. mC Wallet on /student)
+      if (requireAuth && !accountAddress && signedOutFallback) {
+        setIsAuthorized(false)
+        setIsCheckingAuth(false)
         return
       }
 
@@ -99,10 +109,10 @@ export function RouteGuard({
     }
 
     checkAuthorization()
-  }, [accountAddress, userRole, isConnecting, requireAuth, requireRole, fallbackPath, router, isSuperAdmin, checkUserRole])
+  }, [accountAddress, userRole, isConnecting, isRestoring, requireAuth, requireRole, fallbackPath, router, isSuperAdmin, checkUserRole, signedOutFallback])
 
   // Show loading state during authentication verification
-  if (isConnecting || isCheckingAuth) {
+  if (isConnecting || isRestoring || isCheckingAuth) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
@@ -115,7 +125,7 @@ export function RouteGuard({
 
   // Don't render content if not authorized
   if (!isAuthorized) {
-    return null
+    return requireAuth && !accountAddress && signedOutFallback ? <>{signedOutFallback}</> : null
   }
 
   return <>{children}</>

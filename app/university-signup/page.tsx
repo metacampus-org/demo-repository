@@ -41,7 +41,8 @@ interface ExistingSignup {
 }
 
 export default function UniversitySignupPage() {
-  const { isConnected, accountAddress, connectWallet, optInToContract } = useWallet()
+  // University signup still signs the contract opt-in in the browser, so it keeps Pera Wallet.
+  const { isConnected, accountAddress, connectPeraWallet, optInToContract } = useWallet()
   const router = useRouter()
   const [isOptingIn, setIsOptingIn] = useState(false)
 
@@ -312,12 +313,12 @@ export default function UniversitySignupPage() {
                     Wallet Connection Required
                   </p>
                   <p className="text-muted-foreground text-sm mt-1">
-                    Please connect your Algorand wallet to proceed with the university registration.
+                    University registration signs a smart-contract opt-in in the browser, so it uses Pera Wallet for now. Students sign in with mC Wallet.
                   </p>
                 </div>
                 
-                <Button onClick={connectWallet} size="lg" className="w-full">
-                  Connect Wallet
+                <Button onClick={connectPeraWallet} size="lg" className="w-full">
+                  Connect Pera Wallet
                 </Button>
                 
                 <div className="text-left space-y-4 pt-6 border-t">

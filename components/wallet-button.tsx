@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button"
 import { useWallet } from "@/contexts/wallet-context"
-import { Wallet, LogOut, Loader2, Copy, CheckCircle2 } from "lucide-react"
+import { ShieldCheck, LogOut, Loader2, Copy, CheckCircle2 } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge"
 import { useState } from "react"
 
 export function WalletButton() {
-  const { isConnected, accountAddress, userRole, connectWallet, disconnectWallet, isConnecting, isSuperAdmin } = useWallet()
+  const { isConnected, accountAddress, userRole, connectWallet, disconnectWallet, isConnecting, isSuperAdmin, walletProvider } = useWallet()
   const [copied, setCopied] = useState(false)
 
   const handleCopyAddress = () => {
@@ -89,6 +89,13 @@ export function WalletButton() {
           </div>
           
           <div className="px-2 py-1.5 text-sm">
+            <div className="text-muted-foreground text-xs mb-1">Signed in with</div>
+            <div className="text-xs font-medium">
+              {walletProvider === "pera" ? "Pera Wallet (transaction signing)" : "mC Wallet · Falcon-1024"}
+            </div>
+          </div>
+
+          <div className="px-2 py-1.5 text-sm">
             <div className="text-muted-foreground text-xs mb-1">Wallet Address</div>
             <div className="font-mono text-xs break-all">
               {accountAddress}
@@ -113,7 +120,7 @@ export function WalletButton() {
           
           <DropdownMenuItem onSelect={disconnectWallet}>
             <LogOut className="h-4 w-4 mr-2" />
-            Disconnect
+            Sign out
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -122,8 +129,9 @@ export function WalletButton() {
 
   return (
     <Button onClick={connectWallet} variant="default" size="sm" className="flex items-center gap-2">
-      <Wallet className="h-4 w-4" />
-      Connect Wallet
+      <ShieldCheck className="h-4 w-4" />
+      <span className="hidden sm:inline">Sign in with mC Wallet</span>
+      <span className="sm:hidden">Sign in</span>
     </Button>
   )
 }

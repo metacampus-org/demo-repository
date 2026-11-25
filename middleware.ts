@@ -84,7 +84,9 @@ export async function middleware(request: NextRequest) {
       pathname.startsWith('/api/update-transcript') ||
       pathname.startsWith('/api/blockchain/approve-badge') ||
       pathname.startsWith('/api/blockchain/mint-badge') ||
-      pathname.startsWith('/api/auth/')
+      (pathname.startsWith('/api/auth/') &&
+        // The browser polls mC Wallet sign-in status every few seconds; keep it on the general limit.
+        !(pathname === '/api/auth/mc-wallet/session' && request.method === 'GET'))
 
     const limit = isPrivileged ? 20 : 60
     const result = rateLimit(key, limit, 60_000)

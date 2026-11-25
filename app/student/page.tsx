@@ -31,7 +31,7 @@ export default function StudentPortalPage() {
   const [foundHash, setFoundHash] = useState("")
   
   const { toast } = useToast()
-  const { isConnected, accountAddress } = useWallet()
+  const { isConnected, accountAddress, walletProvider } = useWallet()
 
   // Load student profile when wallet is connected
   useEffect(() => {
@@ -328,19 +328,22 @@ export default function StudentPortalPage() {
           <h2 className="text-3xl font-bold text-foreground">Student Dashboard</h2>
         </div>
 
-        {/* Wallet Status & Profile */}
-        {!isConnected && (
-          <Card className="border-primary/30 bg-card mb-8">
+        {/* Signed-in identity (the layout shows the mC Wallet sign-in screen when signed out) */}
+        {isConnected && accountAddress && (
+          <Card className="border-primary/30 bg-card mb-8" data-testid="student-signed-in">
             <CardHeader>
               <CardTitle className="flex items-center space-x-2 text-primary">
-                <Wallet className="h-5 w-5" />
-                <span>Connect Your Wallet</span>
+                <Shield className="h-5 w-5" />
+                <span>{walletProvider === "pera" ? "Signed in with Pera Wallet" : "Signed in with mC Wallet"}</span>
               </CardTitle>
               <CardDescription>
-                Connect your wallet to automatically access your student records and badges.
+                {walletProvider === "pera"
+                  ? "Pera is kept for admin transaction signing. Students should use mC Wallet."
+                  : "Verified with a Falcon-1024 (post-quantum) signature from your iPhone."}
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="flex flex-wrap items-center gap-3">
+              <code className="rounded-lg bg-muted px-3 py-2 font-mono text-xs break-all">{accountAddress}</code>
               <WalletButton />
             </CardContent>
           </Card>
