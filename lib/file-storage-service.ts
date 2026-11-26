@@ -99,7 +99,7 @@ class FileStorageService {
       // Compare timestamps and use the most recent data
       if (fileData && (!localData || fileData.timestamp > localData.timestamp)) {
         console.log('🔄 Using file data (more recent)')
-        await this.writeData(fileData) // Sync localStorage with file
+        this.cacheLocally(fileData) // Sync localStorage with file (no write back to the file)
         return fileData
       } else {
         console.log('🔄 Using localStorage data (more recent)')
@@ -110,7 +110,7 @@ class FileStorageService {
           )
           if (!hasValidPersonalInfo && fileData) {
             console.log('⚠️ localStorage missing personalInfo, using file data instead')
-            await this.writeData(fileData) // Sync localStorage with file
+            this.cacheLocally(fileData) // Sync localStorage with file (no write back to the file)
             return fileData
           }
         }
@@ -119,6 +119,16 @@ class FileStorageService {
     } catch (error) {
       console.error('❌ Error reading storage data:', error)
       return this.getDefaultData()
+    }
+  }
+
+  // Reads must not write storage.json: copy what was just loaded into
+  // localStorage only, keeping the file's own timestamp.
+  private cacheLocally(data: StorageData): void {
+    try {
+      if (this.isBrowser) localStorage.setItem(this.storageKey, JSON.stringify(data))
+    } catch (error) {
+      console.warn('⚠️ Could not cache storage data in localStorage:', error)
     }
   }
 

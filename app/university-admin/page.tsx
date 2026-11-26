@@ -8,8 +8,9 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
-import { Shield, Users, Award, Clock, CheckCircle, XCircle, Search, ArrowLeft, Eye, Check, X, Hash, BookOpen } from "lucide-react"
+import { Shield, Users, Award, Clock, CheckCircle, XCircle, Search, ArrowLeft, Eye, Check, X, Hash, BookOpen, Link2, AlertTriangle } from "lucide-react"
 import { badgeService } from "@/lib/badge-service"
+import type { QueueBadgeRequest } from "@/lib/badge-chain-queue"
 import { useToast } from "@/hooks/use-toast"
 
 interface InstitutionStats {
@@ -24,7 +25,8 @@ interface InstitutionStats {
 export default function AdminDashboard() {
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState<string>("all")
-  const [badgeRequests, setBadgeRequests] = useState<any[]>([])
+  const [badgeRequests, setBadgeRequests] = useState<QueueBadgeRequest[]>([])
+  const [queueNotices, setQueueNotices] = useState<string[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const { accountAddress } = useWallet()
   const adminSession = useAdminSession()
@@ -33,8 +35,10 @@ export default function AdminDashboard() {
   // Load badge requests on component mount
   const loadBadgeRequests = async () => {
     try {
-      const requests = await badgeService.getAllBadgeRequests()
+      // Local storage.json requests merged with on-chain requests (read-only).
+      const { requests, notices } = await badgeService.getBadgeQueue()
       setBadgeRequests(requests)
+      setQueueNotices(notices)
     } catch (error) {
       console.error("Error loading badge requests:", error)
     }
@@ -46,7 +50,8 @@ export default function AdminDashboard() {
 
 
   // Approve badge request with blockchain integration
-  const handleApproveBadge = async (requestId: string) => {
+  const handleApproveBadge = async (queueEntry: QueueBadgeRequest) => {
+    const requestId = queueEntry.id
     if (!adminSession.authenticated) {
       toast({
         title: "Admin Sign-In Required",
@@ -66,7 +71,7 @@ export default function AdminDashboard() {
       console.log("Admin Role:", adminSession.role)
       console.log("Timestamp:", new Date().toISOString())
 
-      const result = await badgeService.approveBadgeRequest(requestId, adminActor)
+      const result = await badgeService.approveBadgeRequest(requestId, adminActor, queueEntry)
       
       console.log("🏆 BADGE APPROVAL SUCCESS!")
       console.log("🔐 Badge Hash (ON-CHAIN):", result.badgeHash)
@@ -101,7 +106,7 @@ export default function AdminDashboard() {
     approvedBadges: badgeRequests.filter((req) => req && req.status === "approved").length,
     rejectedRequests: badgeRequests.filter((req) => req && req.status === "rejected").length,
     activeStudents: new Set(badgeRequests.map(req => req.walletAddress || req.studentHash)).size,
-    totalCourses: new Set(badgeRequests.map(req => req.courseId)).size,
+    totalCourses: new Set(badgeRequests.map(req => req.courseId as string | undefined)).size,
   }
 
   const filteredRequests = badgeRequests.filter((request) => {
@@ -109,9 +114,11 @@ export default function AdminDashboard() {
     
     const matchesSearch = searchTerm === "" || [
       request.studentHash,
+      request.walletAddress,
       request.courseId,
-      request.courseName
-    ].some(field => field && field.toLowerCase().includes(searchTerm.toLowerCase()))
+      request.courseName,
+      request.onChainHash,
+    ].some(field => typeof field === "string" && field.toLowerCase().includes(searchTerm.toLowerCase()))
 
     const matchesStatus = statusFilter === "all" || request.status === statusFilter
 
@@ -287,10 +294,20 @@ export default function AdminDashboard() {
               <CardHeader>
                 <CardTitle>Badge Requests Queue</CardTitle>
                 <CardDescription>
-                  Review and process student badge requests ({filteredRequests.length} results)
+                  Review and process student badge requests ({filteredRequests.length} results). Includes requests stored locally and requests sent on chain from mC Wallet.
                 </CardDescription>
               </CardHeader>
               <CardContent>
+                {queueNotices.length > 0 && (
+                  <div role="status" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                    {queueNotices.map((notice, i) => (
+                      <div key={i} className="flex items-start gap-2">
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                        <span>{notice}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
                 <div className="space-y-4">
                   {filteredRequests.map((request) => (
                     <div key={request.id} className="border border-border rounded-lg p-4">
@@ -300,6 +317,9 @@ export default function AdminDashboard() {
                             <h4 className="font-semibold">{request.courseName}</h4>
                             <Badge variant={request.status === 'pending' ? 'secondary' : request.status === 'approved' ? 'default' : 'destructive'}>
                               {request.status}
+                            </Badge>
+                            <Badge variant="outline" className="text-xs" data-testid="queue-source">
+                              {request.source === 'chain' ? 'On-chain' : request.source === 'both' ? 'Local + on-chain' : 'Local'}
                             </Badge>
                           </div>
                           <div className="text-sm text-muted-foreground space-y-1">
@@ -311,6 +331,24 @@ export default function AdminDashboard() {
                               <div className="flex items-center space-x-2 text-green-600">
                                 <CheckCircle className="h-3 w-3" />
                                 <span className="font-mono text-xs">Badge Hash: {request.blockchainHash.substring(0, 16)}...</span>
+                              </div>
+                            )}
+                            {request.onChainHash && (
+                              <div className="flex flex-wrap items-center gap-x-2 text-xs">
+                                <Link2 className="h-3 w-3" />
+                                <span className="text-muted-foreground">Request hash:</span>
+                                <span className="font-mono break-all">{request.onChainHash}</span>
+                                {request.onChainRound ? <span className="text-muted-foreground">round {request.onChainRound}</span> : null}
+                                {request.onChainTxId ? (
+                                  <a
+                                    className="text-primary underline"
+                                    href={`https://lora.algokit.io/testnet/transaction/${request.onChainTxId}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                  >
+                                    txn
+                                  </a>
+                                ) : null}
                               </div>
                             )}
                             <div className="flex items-center space-x-2">
@@ -327,7 +365,7 @@ export default function AdminDashboard() {
                         {request.status === 'pending' && (
                           <div className="flex flex-col items-end gap-2">
                             <Button 
-                              onClick={() => handleApproveBadge(request.id)}
+                              onClick={() => handleApproveBadge(request)}
                               disabled={isLoading || !adminSession.authenticated}
                               className="min-w-[120px]"
                             >

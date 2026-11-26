@@ -3,6 +3,15 @@ import algosdk from "algosdk"
 import { algodClient } from "./algorand"
 import { getBadgeAppId } from "./app-ids"
 import { fileStorageService } from "./file-storage-service"
+import {
+  approveBadgeRequestArgs,
+  CHAIN_ONLY_COURSE_LABEL,
+  CHAIN_RECORD_ID_PREFIX,
+  localChainHash,
+  mergeBadgeQueue,
+  type ChainBadgeRequest,
+  type QueueBadgeRequest,
+} from "./badge-chain-queue"
 
 // algodClient follows NEXT_PUBLIC_NETWORK and NEXT_PUBLIC_ALGOD_SERVER/PORT/TOKEN
 // (and NEXT_PUBLIC_INDEXER_*), defaulting to public TestNet exactly as before.
@@ -173,7 +182,8 @@ export class BadgeService {
   // Approve badge request (admin-initiated)
   async approveBadgeRequest(
     requestId: string,
-    adminWallet: string
+    adminWallet: string,
+    queueEntry?: Partial<QueueBadgeRequest>
   ): Promise<{ badgeHash: string; txId: string; verificationHash: string }> {
     try {
       console.log("🎓 BADGE APPROVAL INITIATED")
@@ -181,13 +191,41 @@ export class BadgeService {
       console.log("Admin Wallet:", adminWallet)
       console.log("Timestamp:", new Date().toISOString())
 
-      // Get the badge request from storage
+      // Get the badge request from storage. A request that only exists on
+      // chain (sent by mC Wallet) has no local record yet; build one from the
+      // queue entry and save it with the approval below.
       const requests = await fileStorageService.getBadgeRequests()
-      const request = requests.find(r => r.id === requestId)
-      
+      const chainHash = queueEntry?.onChainHash
+      let request: any =
+        requests.find(r => r.id === requestId) ||
+        (chainHash ? requests.find(r => localChainHash(r) === chainHash) : undefined)
+
+      if (!request && chainHash) {
+        request = {
+          id: CHAIN_RECORD_ID_PREFIX + chainHash,
+          studentHash: queueEntry?.onChainSender || queueEntry?.studentHash || chainHash,
+          walletAddress: queueEntry?.onChainSender || queueEntry?.walletAddress,
+          courseName: queueEntry?.courseName || CHAIN_ONLY_COURSE_LABEL,
+          requestDate: queueEntry?.requestDate || new Date().toISOString(),
+          status: "pending",
+          onChainHash: chainHash,
+          onChainSender: queueEntry?.onChainSender,
+          onChainTxId: queueEntry?.onChainTxId,
+          onChainRound: queueEntry?.onChainRound,
+          source: "chain",
+        }
+        console.log("📥 Creating local record for chain-only request:", request.id)
+      } else if (request && chainHash && !request.onChainHash) {
+        request.onChainHash = chainHash
+      }
+
       if (!request) {
         throw new Error(`Badge request ${requestId} not found`)
       }
+
+      // approve_badge_request arg 1 must match create_badge_request arg 1 so the
+      // contract writes approved<hash> next to badge_request<hash>.
+      const onChainRef: string = localChainHash(request) || requestId
 
       // Check if the same wallet created and is trying to approve the request
       if (request.studentHash === adminWallet) {
@@ -235,10 +273,7 @@ export class BadgeService {
             sender: adminWallet,
             appIndex: BADGE_APP_ID,
             onComplete: algosdk.OnApplicationComplete.NoOpOC,
-            appArgs: [
-              new TextEncoder().encode("approve_badge_request"),
-              new TextEncoder().encode(requestId)
-            ],
+            appArgs: approveBadgeRequestArgs(onChainRef),
             suggestedParams,
           })
 
@@ -371,7 +406,42 @@ export class BadgeService {
     return Array.from(data).map(byte => byte.toString(16).padStart(2, '0')).join('')
   }
 
-  // Get all badge requests (for admin dashboard)
+  // Badge Requests Queue: local storage requests merged with requests read
+  // from the badge app on chain (via the admin-only, read-only
+  // /api/admin/badge-requests/chain route), deduped by hash.
+  // Read-only: no transactions, no storage writes. Never throws.
+  async getBadgeQueue(): Promise<{ requests: QueueBadgeRequest[]; notices: string[] }> {
+    const notices: string[] = []
+    let local: any[] = []
+    try {
+      local = await fileStorageService.getBadgeRequests()
+    } catch (error) {
+      notices.push("Local badge requests could not be loaded.")
+    }
+
+    let chain: ChainBadgeRequest[] = []
+    try {
+      const res = await fetch("/api/admin/badge-requests/chain", {
+        credentials: "same-origin",
+        cache: "no-store",
+      })
+      const body = await res.json().catch(() => null)
+      if (res.ok && body?.success) {
+        chain = Array.isArray(body.requests) ? body.requests : []
+        if (Array.isArray(body.notices)) notices.push(...body.notices)
+      } else {
+        notices.push(
+          `On-chain badge requests could not be loaded (${body?.error || `HTTP ${res.status}`}). Showing local requests only.`,
+        )
+      }
+    } catch (error) {
+      notices.push("On-chain badge requests could not be loaded. Showing local requests only.")
+    }
+
+    return { requests: mergeBadgeQueue(local, chain), notices }
+  }
+
+  // Get all badge requests (local storage only)
   async getAllBadgeRequests(): Promise<BadgeRequest[]> {
     try {
       return await fileStorageService.getBadgeRequests()

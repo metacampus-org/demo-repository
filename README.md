@@ -156,6 +156,15 @@ Test: `npm run build`, then `OLD_DB=/path/to/old.db node scripts/admin/e2e-acade
 
 ---
 
+### Badge Requests Queue (University Admin)
+
+The queue on `/university-admin` merges two sources, deduped by request hash:
+
+- **Local:** requests in `data/storage.json` / browser storage (made through this web app).
+- **On chain:** requests mC Wallet sends straight to the badge app (`NEXT_PUBLIC_BADGE_APP_ID`) with `create_badge_request <hash>`. The admin-only, read-only route `GET /api/admin/badge-requests/chain` reads algod global state (`badge_request<hash>`, `timestamp<hash>`, `approved<hash>`) and looks up the sender, round and txid on the indexer (`NEXT_PUBLIC_INDEXER_SERVER`, else public TestNet).
+
+Each row is marked Local, On-chain or Local + on-chain. A request is approved if either side says so. Loading the page sends no transactions and writes nothing; if algod, the indexer or the app id is missing, the page shows local requests and a notice. Approving a chain-only request saves a local record (`chain-<hash>`) and passes the chain hash to `approve_badge_request`, which the contract only accepts from the badge app's creator address. Test: `node scripts/badges/check-chain-queue.mjs` (no network); `--live --app <id> [--expect <hash>,...] [--simulate]` reads TestNet and dry-runs the approve through algod simulate without signing or sending.
+
 ## mC Wallet student sign-in (local LAN testing)
 
 Students sign in to `/student` using the **mC Wallet** iOS app. The QR code embeds an `mcwallet://auth?...&callback=<base>/api/auth/mc-wallet/callback` deep link that the phone calls directly, so the callback host cannot be `localhost`.
