@@ -34,8 +34,10 @@ The poll token never appears in the QR code. A person who scans someone else's Q
 | Variable | Purpose |
 |---|---|
 | `NEXT_PUBLIC_MC_WALLET_DOWNLOAD_URL` | Target of the "Get mC Wallet" QR. Defaults to the placeholder `https://mc-wallet.invalid/download-placeholder`, because there is no App Store or TestFlight link yet. |
-| `MC_WALLET_CALLBACK_BASE_URL` | Callback base URL embedded in the QR deep link (e.g. `http://<your-mac-LAN-IP>:3001`). In dev, falls back to the first non-internal LAN IPv4 + port `3001`. Required in production (also falls back to legacy `NEXT_PUBLIC_PORTAL_URL` if set). |
+| `MC_WALLET_CALLBACK_BASE_URL` | Callback base URL embedded in the QR deep link (e.g. `http://<your-mac-LAN-IP>:3000`). In dev, falls back to the first non-internal LAN IPv4 + Next.js port `3000` (`PORT`, if set). Required in production (also falls back to legacy `NEXT_PUBLIC_PORTAL_URL` if set). Port `3001` is only the admin Google auth proxy and is not the student callback. |
 | `AUTH_SESSION_SECRET` | HMAC secret for session tokens. Required in production. |
+
+The student portal can be opened at `http://localhost:3000/student` (or the LAN equivalent on port 3000). Admin Google sign-in still uses `http://localhost:3001`. The QR callback uses `MC_WALLET_CALLBACK_BASE_URL` so the phone posts to Next.js on port 3000, not to the admin proxy. If your Mac has a VPN or several network adapters, set `MC_WALLET_CALLBACK_BASE_URL` explicitly to the Wi-Fi IP (for example `http://192.168.1.20:3000`) and allow the macOS incoming-connections prompt for `node`.
 
 ## Limits
 

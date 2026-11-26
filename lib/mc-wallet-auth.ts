@@ -109,7 +109,8 @@ export function findFirstLanIpv4(): string | null {
 /**
  * Resolves the reachable callback base URL (scheme://host[:port]) embedded in the mC Wallet QR deep link.
  * - Uses MC_WALLET_CALLBACK_BASE_URL (or legacy NEXT_PUBLIC_PORTAL_URL) when set.
- * - In development/test when unset, falls back to the host's first non-internal LAN IPv4 + auth proxy port (3001).
+ * - In development/test when unset, falls back to the host's first non-internal LAN IPv4 + Next.js port
+ *   (process.env.PORT || 3000). This must be the Next.js app, not the admin Google auth proxy (AUTH_PORT / 3001).
  * - In production, requires MC_WALLET_CALLBACK_BASE_URL and never falls back to localhost.
  */
 export function resolveCallbackBaseUrl(): string {
@@ -132,7 +133,7 @@ export function resolveCallbackBaseUrl(): string {
     )
   }
 
-  const port = process.env.AUTH_PORT?.trim() || "3001"
+  const port = process.env.PORT?.trim() || "3000"
   return `http://${lanIp}:${port}`
 }
 

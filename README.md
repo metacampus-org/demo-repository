@@ -118,7 +118,7 @@ npm install
 node auth-server.js
 ```
 
-**Always open the app at `http://localhost:3001`**, for example `http://localhost:3001/university-admin`, and sign in with an allowlisted Google account. The proxy on 3001 serves the login and forwards everything else to 3000. Under `npm run dev`, an admin page opened on 3000 redirects to 3001 on its own. Under `npm run start` (`next start`), that fallback is off, so set `AUTH_SERVER_URL=http://localhost:3001` in the root `.env.local`; without it, admin pages on 3000 redirect to `localhost:3000/auth/login`, which is a 404. To check the proxy without Google, run `node metacampus-auth/test-auth.js`.
+**Always open admin pages at `http://localhost:3001`**, for example `http://localhost:3001/university-admin`, and sign in with an allowlisted Google account. Student pages (such as `/student`) and the mC Wallet QR callback use port 3000. The proxy on 3001 serves the admin login and forwards everything else to 3000. Under `npm run dev`, an admin page opened on 3000 redirects to 3001 on its own. Under `npm run start` (`next start`), that fallback is off, so set `AUTH_SERVER_URL=http://localhost:3001` in the root `.env.local`; without it, admin pages on 3000 redirect to `localhost:3000/auth/login`, which is a 404. To check the proxy without Google, run `node metacampus-auth/test-auth.js`.
 
 ---
 
@@ -128,10 +128,11 @@ Students sign in to `/student` using the **mC Wallet** iOS app. The QR code embe
 
 - **Environment variable (`.env.local`):**
   ```bash
-  MC_WALLET_CALLBACK_BASE_URL=http://<your-mac-LAN-IP>:3001
+  MC_WALLET_CALLBACK_BASE_URL=http://<your-mac-LAN-IP>:3000
   ```
-- **LAN fallback in development:** When `MC_WALLET_CALLBACK_BASE_URL` is unset in `npm run dev`, the server automatically selects the machine's first non-internal LAN IPv4 address (skipping loopback, link-local `169.254.x.x`, and virtual/Docker bridge interfaces) with port `3001` (`AUTH_PORT`). In production (`next start`), `MC_WALLET_CALLBACK_BASE_URL` is **required** and never falls back to `localhost`.
-- **Network binding & Wi-Fi:** Both `npm run dev` (`next dev -H 0.0.0.0`) and `metacampus-auth/auth-server.js` (`0.0.0.0:3001`) listen on all interfaces so requests from your phone reach the proxy and app, while keeping `http://localhost:3001/auth/google/callback` working for Google OAuth. **Your iPhone and Mac must be on the same Wi-Fi network** (and allow incoming connections on port `3001` in macOS Firewall if enabled).
+  Port `3000` is the Next.js app that serves `/api/auth/mc-wallet/callback`. Port `3001` is only the admin Google auth proxy and must not be used as the student callback.
+- **LAN fallback in development:** When `MC_WALLET_CALLBACK_BASE_URL` is unset in `npm run dev`, the server automatically selects the machine's first non-internal LAN IPv4 address (skipping loopback, link-local `169.254.x.x`, and virtual/Docker bridge interfaces) with port `3000` (`PORT`, if set). In production (`next start`), `MC_WALLET_CALLBACK_BASE_URL` is **required** and never falls back to `localhost`.
+- **Network binding & Wi-Fi:** `npm run dev` (`next dev -H 0.0.0.0`) listens on all interfaces so the phone can reach the student callback on port `3000`. The admin Google proxy (`metacampus-auth/auth-server.js`) still listens on `0.0.0.0:3001` and keeps `http://localhost:3001/auth/google/callback` for Google OAuth. **Your iPhone and Mac must be on the same Wi-Fi network.** If macOS shows an incoming-connections prompt for `node`, allow it so the phone can reach port `3000`. A Mac with a VPN or several network adapters should set `MC_WALLET_CALLBACK_BASE_URL` explicitly to its Wi-Fi IP (for example `http://192.168.1.20:3000`) rather than relying on the automatic fallback.
 
 
 ---
