@@ -13,12 +13,14 @@ import { WalletButton } from '@/components/wallet-button'
 import { useWallet } from '@/contexts/wallet-context'
 import { badgeService } from '@/lib/badge-service'
 import { transcriptService, type TranscriptVerificationResult } from "@/lib/transcript-service"
+import { getConfiguredNetwork } from "@/lib/algorand-network"
 
 export default function StudentPortalPage() {
   const [studentHash, setStudentHash] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const [transcriptData, setTranscriptData] = useState<TranscriptVerificationResult | null>(null)
   const [studentProfile, setStudentProfile] = useState<any>(null)
+  const [profileChecked, setProfileChecked] = useState(false)
   const [courseName, setCourseName] = useState("")
   const [badgeStudentHash, setBadgeStudentHash] = useState("")
   const [isRequestingBadge, setIsRequestingBadge] = useState(false)
@@ -33,6 +35,23 @@ export default function StudentPortalPage() {
   const { toast } = useToast()
   const { isConnected, accountAddress, walletProvider } = useWallet()
 
+  const configuredNetwork = getConfiguredNetwork() || "testnet"
+  const portalNetworkLabel =
+    configuredNetwork === "localnet"
+      ? "LocalNet"
+      : configuredNetwork === "testnet"
+        ? "TestNet"
+        : configuredNetwork === "mainnet"
+          ? "MainNet"
+          : configuredNetwork
+
+  const hasNetworkRecords = Boolean(
+    studentProfile &&
+      (studentProfile.registeredAt ||
+        studentProfile.totalRequests > 0 ||
+        studentProfile.approvedBadges > 0)
+  )
+
   // Load student profile when wallet is connected
   useEffect(() => {
     if (isConnected && accountAddress) {
@@ -40,6 +59,7 @@ export default function StudentPortalPage() {
       setBadgeStudentHash(accountAddress) // Auto-populate badge request with wallet address
     } else {
       setStudentProfile(null)
+      setProfileChecked(false)
       setBadgeStudentHash("")
     }
   }, [isConnected, accountAddress])
@@ -47,19 +67,24 @@ export default function StudentPortalPage() {
   const loadStudentProfile = async () => {
     if (!accountAddress) return
     
+    setProfileChecked(false)
     try {
       const profile = await badgeService.getStudentProfile(accountAddress)
       setStudentProfile(profile)
       
       if (profile) {
         setStudentHash(accountAddress) // Auto-populate with wallet address
-        toast({
-          title: "Welcome Back!",
-          description: `Found ${profile.totalRequests} badge requests and ${profile.approvedBadges} approved badges.`,
-        })
+        if (profile.registeredAt || profile.totalRequests > 0 || profile.approvedBadges > 0) {
+          toast({
+            title: "Welcome Back!",
+            description: `Found ${profile.totalRequests} badge requests and ${profile.approvedBadges} approved badges.`,
+          })
+        }
       }
     } catch (error) {
       console.error("Error loading student profile:", error)
+    } finally {
+      setProfileChecked(true)
     }
   }
 
@@ -342,9 +367,16 @@ export default function StudentPortalPage() {
                   : "Verified with a Falcon-1024 (post-quantum) signature from your iPhone."}
               </CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-wrap items-center gap-3">
-              <code className="rounded-lg bg-muted px-3 py-2 font-mono text-xs break-all">{accountAddress}</code>
-              <WalletButton />
+            <CardContent className="space-y-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <code className="rounded-lg bg-muted px-3 py-2 font-mono text-xs break-all">{accountAddress}</code>
+                <WalletButton />
+              </div>
+              {profileChecked && !hasNetworkRecords && (
+                <p className="text-sm text-muted-foreground" data-testid="student-empty-network-records">
+                  Signed in, but this account has no records on {portalNetworkLabel}. If your wallet holds credentials on another network, switch the portal or wallet network.
+                </p>
+              )}
             </CardContent>
           </Card>
         )}

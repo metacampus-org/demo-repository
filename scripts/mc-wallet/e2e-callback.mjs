@@ -31,14 +31,14 @@ function address(pk, salt) {
   const h = createHash("sha512-256").update(Buffer.concat([Buffer.from("PQA"), Buffer.from("f1"), Buffer.from([salt]), pk])).digest()
   return algosdk.encodeAddress(new Uint8Array(h))
 }
-async function startSession() {
-  const r = await fetch(`${BASE}/api/auth/mc-wallet/session`, { method: "POST" })
+async function startSession(extraHeaders = {}) {
+  const r = await fetch(`${BASE}/api/auth/mc-wallet/session`, { method: "POST", headers: extraHeaders })
   const j = await r.json()
   const u = new URL(j.deepLink)
   return { ...j, nonce: u.searchParams.get("nonce"), callbackFromLink: u.searchParams.get("callback"), sidFromLink: u.searchParams.get("sid") }
 }
-async function post(body) {
-  const r = await fetch(`${BASE}/api/auth/mc-wallet/callback`, {
+async function post(body, callbackUrl = `${BASE}/api/auth/mc-wallet/callback`) {
+  const r = await fetch(callbackUrl, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   })
   return { status: r.status, json: await r.json().catch(() => ({})) }
@@ -107,7 +107,23 @@ const otherSeed = randomBytes(32).toString("hex")
   const r = await post(bodyFor(s, seed, 0, (b) => ({ ...b, nonce: "00" + b.nonce.slice(2) })))
   ok(r.status === 401, "wrong nonce → 401", `${r.status}`)
 }
-// 6. Optional: signature produced by the Swift app code (PortalSignIn + KeychainWallet.signChallenge path)
+// 6. Split-origin flow (browser on BASE e.g. localhost, callback posted to callbackFromLink e.g. LAN IP) + malformed body
+{
+  const s = await startSession({ Origin: BASE })
+  const callbackUrl = s.callbackFromLink
+  ok(typeof callbackUrl === "string" && callbackUrl.endsWith("/api/auth/mc-wallet/callback"), "split-origin: session provides callback URL", callbackUrl)
+  const nullBody = await post(null, callbackUrl)
+  ok(nullBody.status === 400 && nullBody.json.success === false && typeof nullBody.json.error === "string", "null JSON body → 400 JSON error", `${nullBody.status}`)
+  if (new URL(BASE).origin !== new URL(callbackUrl).origin) {
+    const mismatched = await post(bodyFor(s, seed, 0, (b) => ({ ...b, origin: new URL(BASE).origin })), callbackUrl)
+    ok(mismatched.status === 401 && mismatched.json.success === false, "split-origin: browser origin in body.origin rejected → 401", `${mismatched.status}`)
+  }
+  const r = await post(bodyFor(s, seed), callbackUrl)
+  ok(r.status === 200 && r.json.success === true && r.json.address === address(falconSign(seed, message(s.origin, s.sid, s.nonce)).pk, 0), "split-origin: wallet POST to callback URL → 200", `${r.status}`)
+  const p = await poll(s)
+  ok(p.status === "verified" && typeof p.token === "string", "split-origin: browser poll on BASE → verified + token")
+}
+// 7. Optional: signature produced by the Swift app code (PortalSignIn + KeychainWallet.signChallenge path)
 if (process.env.SWIFT_FIXTURE && existsSync(process.env.SWIFT_FIXTURE)) {
   const fx = JSON.parse(readFileSync(process.env.SWIFT_FIXTURE, "utf8"))
   const pk = Buffer.from(fx.publicKey, "base64")

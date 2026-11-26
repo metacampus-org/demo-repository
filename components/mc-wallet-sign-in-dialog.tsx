@@ -29,23 +29,42 @@ export function McWalletSignInDialog() {
   const [error, setError] = useState<string | null>(null)
   const [signedAddress, setSignedAddress] = useState<string | null>(null)
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const completeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const completeSignInRef = useRef(completeMcWalletSignIn)
+  const activeSidRef = useRef<string | null>(null)
+  const isDialogOpenRef = useRef(isMcWalletDialogOpen)
+  const startAttemptRef = useRef(0)
 
-  const stopPolling = () => {
+  completeSignInRef.current = completeMcWalletSignIn
+  isDialogOpenRef.current = isMcWalletDialogOpen
+
+  const stopPolling = useCallback(() => {
     if (pollRef.current) clearTimeout(pollRef.current)
     pollRef.current = null
-  }
+  }, [])
+
+  const clearCompleteTimer = useCallback(() => {
+    if (completeTimerRef.current) clearTimeout(completeTimerRef.current)
+    completeTimerRef.current = null
+  }, [])
 
   const start = useCallback(async () => {
+    const attemptId = ++startAttemptRef.current
     stopPolling()
+    clearCompleteTimer()
+    activeSidRef.current = null
     setPhase("starting")
     setError(null)
     setSession(null)
+    setSignedAddress(null)
     try {
       const res = await fetch("/api/auth/mc-wallet/session", { method: "POST" })
       const data = await res.json().catch(() => null)
+      if (!isDialogOpenRef.current || startAttemptRef.current !== attemptId) return
       if (!res.ok || !data?.success) {
         throw new Error(data?.message || data?.error || `Could not start sign-in (HTTP ${res.status})`)
       }
+      activeSidRef.current = data.sid
       setSession({
         sid: data.sid,
         pollToken: data.pollToken,
@@ -56,35 +75,60 @@ export function McWalletSignInDialog() {
       })
       setPhase("waiting")
     } catch (e) {
+      if (!isDialogOpenRef.current || startAttemptRef.current !== attemptId) return
       setError(e instanceof Error ? e.message : "Could not start sign-in")
       setPhase("error")
     }
-  }, [])
+  }, [stopPolling, clearCompleteTimer])
 
   // New sign-in request each time the dialog opens.
   useEffect(() => {
     if (isMcWalletDialogOpen) start()
     else {
+      startAttemptRef.current += 1
+      activeSidRef.current = null
       stopPolling()
+      clearCompleteTimer()
       setSession(null)
       setSignedAddress(null)
     }
-    return stopPolling
-  }, [isMcWalletDialogOpen, start])
+    return () => {
+      stopPolling()
+      clearCompleteTimer()
+    }
+  }, [isMcWalletDialogOpen, start, stopPolling, clearCompleteTimer])
 
-  // Poll for the signed callback.
+  const isPollingPhase = phase === "waiting" || phase === "opened"
+
+  // Poll for the signed callback. Keep completeMcWalletSignIn in a ref and track activeSidRef
+  // so re-renders or waiting/opened toggles never drop a verified one-time token in flight.
   useEffect(() => {
-    if (!session || (phase !== "waiting" && phase !== "opened")) return
+    if (!session || !isPollingPhase) return
+    const sid = session.sid
     let cancelled = false
     const tick = async () => {
       try {
         const res = await fetch(
-          `/api/auth/mc-wallet/session?sid=${encodeURIComponent(session.sid)}&poll=${encodeURIComponent(session.pollToken)}`,
+          `/api/auth/mc-wallet/session?sid=${encodeURIComponent(sid)}&poll=${encodeURIComponent(session.pollToken)}`,
           { cache: "no-store" }
         )
         const data = await res.json().catch(() => null)
-        if (cancelled) return
-        if (!res.ok) {
+        if (res.ok && data?.success !== false && data?.status === "verified" && data?.token) {
+          if (activeSidRef.current !== sid) return
+          activeSidRef.current = null
+          stopPolling()
+          setSignedAddress(data.address)
+          setPhase("verified")
+          clearCompleteTimer()
+          completeTimerRef.current = setTimeout(() => {
+            completeTimerRef.current = null
+            completeSignInRef.current(data.address, data.token, data.expiresInSec)
+          }, 900)
+          return
+        }
+        if (cancelled || activeSidRef.current !== sid) return
+        if (!res.ok || data?.success === false) {
+          activeSidRef.current = null
           if (res.status === 404) {
             setPhase("expired")
             return
@@ -93,27 +137,22 @@ export function McWalletSignInDialog() {
           setPhase("error")
           return
         }
-        if (data?.status === "verified" && data?.token) {
-          setSignedAddress(data.address)
-          setPhase("verified")
-          setTimeout(() => completeMcWalletSignIn(data.address, data.token, data.expiresInSec), 900)
-          return
-        }
         if (data?.status === "expired") {
+          activeSidRef.current = null
           setPhase("expired")
           return
         }
       } catch {
         // transient network error: keep polling until expiry
       }
-      if (!cancelled) pollRef.current = setTimeout(tick, POLL_MS)
+      if (!cancelled && activeSidRef.current === sid) pollRef.current = setTimeout(tick, POLL_MS)
     }
     pollRef.current = setTimeout(tick, POLL_MS)
     return () => {
       cancelled = true
       stopPolling()
     }
-  }, [session, phase, completeMcWalletSignIn])
+  }, [session, isPollingPhase, stopPolling, clearCompleteTimer])
 
   // Countdown
   useEffect(() => {
@@ -123,7 +162,10 @@ export function McWalletSignInDialog() {
   }, [isMcWalletDialogOpen])
 
   useEffect(() => {
-    if (session && (phase === "waiting" || phase === "opened") && now > session.expiresAt) setPhase("expired")
+    if (session && (phase === "waiting" || phase === "opened") && now > session.expiresAt) {
+      activeSidRef.current = null
+      setPhase("expired")
+    }
   }, [now, session, phase])
 
   const openApp = () => {

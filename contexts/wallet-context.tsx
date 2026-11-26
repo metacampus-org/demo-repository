@@ -159,15 +159,15 @@ export function WalletProvider({ children }: WalletProviderProps) {
   }, [isInitialized, adoptAddress])
 
   // Student default: sign in with mC Wallet (QR / deep link).
-  const connectWallet = async () => {
+  const connectWallet = useCallback(async () => {
     if (isConnected && accountAddress) {
       toast({ title: "Already Signed In", description: "You are already signed in." })
       return
     }
     setMcWalletDialogOpen(true)
-  }
+  }, [isConnected, accountAddress])
 
-  const completeMcWalletSignIn = (address: string, token: string, expiresInSec: number) => {
+  const completeMcWalletSignIn = useCallback((address: string, token: string, expiresInSec: number) => {
     const exp = Date.now() + expiresInSec * 1000
     localStorage.setItem(MC_WALLET_SESSION_STORAGE_KEY, JSON.stringify({ address, token, exp }))
     setWalletProvider('mc-wallet')
@@ -175,7 +175,7 @@ export function WalletProvider({ children }: WalletProviderProps) {
     adoptAddress(address)
     setMcWalletDialogOpen(false)
     toast({ title: "Signed in with mC Wallet", description: "Your Falcon-1024 signature was verified." })
-  }
+  }, [adoptAddress])
 
   // Pera Wallet: only for pages that still sign transactions in the browser.
   const connectPeraWallet = async () => {

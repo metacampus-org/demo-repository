@@ -11,7 +11,11 @@ export const dynamic = "force-dynamic"
 export async function POST(request: NextRequest) {
   let body: CallbackBody
   try {
-    body = (await request.json()) as CallbackBody
+    const parsed: unknown = await request.json()
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return NextResponse.json({ success: false, error: "JSON object body required" }, { status: 400 })
+    }
+    body = parsed as CallbackBody
   } catch {
     return NextResponse.json({ success: false, error: "JSON body required" }, { status: 400 })
   }
