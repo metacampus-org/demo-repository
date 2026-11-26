@@ -84,7 +84,7 @@ To run a local AVM that emulates TestNet for the five demo campuses, see `localn
 http://localhost:3001/auth/google/callback
 ```
 
-**Environment variables.** Copy `metacampus-auth/.env.example` to `metacampus-auth/.env` and fill in values locally. The proxy also reads the root `.env.local`, so you can keep everything there instead. Both files are gitignored; never commit real values.
+**Environment variables.** Copy `metacampus-auth/.env.example` to `metacampus-auth/.env` and fill in values locally. The proxy also reads the root `.env.local`, so you can keep everything there instead. Both files are gitignored; never commit real values. The proxy reads files in this order: `metacampus-auth/.env`, then `metacampus-auth/.env.local`, then the root `.env.local`, then the root `.env`. A variable already set in your shell beats every file, and otherwise the first non-empty value found wins. A blank value such as `GOOGLE_CLIENT_ID=`, `GOOGLE_CLIENT_ID=""` or `GOOGLE_CLIENT_ID=''` (for example, left over from `.env.example`) counts as unset, so it never blocks a real value in a later file and never overwrites one from an earlier file.
 
 | Variable | Purpose |
 | --- | --- |

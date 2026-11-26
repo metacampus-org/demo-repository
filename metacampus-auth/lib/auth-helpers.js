@@ -36,7 +36,10 @@ function loadLocalEnvFiles(baseDir) {
       ) {
         val = val.slice(1, -1);
       }
-      if (process.env[key] === undefined) {
+      // Empty values count as unset: skip them so a later file can supply the
+      // real value, and let a later file fill a key that is still empty.
+      if (val === '') continue;
+      if (process.env[key] === undefined || process.env[key] === '') {
         process.env[key] = val;
       }
     }

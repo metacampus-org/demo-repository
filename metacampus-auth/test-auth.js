@@ -1,11 +1,15 @@
 const assert = require('assert');
+const fs = require('fs');
 const http = require('http');
+const os = require('os');
+const path = require('path');
 const passport = require('passport');
 const { createAuthApp } = require('./auth-server');
 const {
   ADMIN_COOKIE_NAME,
   ADMIN_TOKEN_HEADER,
   verifyAdminToken,
+  loadLocalEnvFiles,
 } = require('./lib/auth-helpers');
 
 class MockGoogleStrategy extends passport.Strategy {
@@ -255,7 +259,68 @@ async function run() {
   }
 }
 
-run().catch((err) => {
-  console.error('TEST FAILED:', err);
-  process.exit(1);
-});
+function testEmptyEnvValuesDoNotBlockLaterFiles() {
+  const keys = [
+    'MC_TEST_EMPTY_FIRST',
+    'MC_TEST_DQ_EMPTY',
+    'MC_TEST_SQ_EMPTY',
+    'MC_TEST_LATER_EMPTY',
+    'MC_TEST_FIRST_WINS',
+    'MC_TEST_SHELL_WINS',
+  ];
+  const saved = keys.map((k) => [k, process.env[k]]);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-env-'));
+  const baseDir = path.join(root, 'metacampus-auth');
+  fs.mkdirSync(baseDir);
+  try {
+    keys.forEach((k) => delete process.env[k]);
+    process.env.MC_TEST_SHELL_WINS = 'from-shell';
+    // metacampus-auth/.env copied from .env.example with blanks left empty
+    fs.writeFileSync(
+      path.join(baseDir, '.env'),
+      [
+        'MC_TEST_EMPTY_FIRST=',
+        'MC_TEST_DQ_EMPTY=""',
+        "MC_TEST_SQ_EMPTY=''",
+        'MC_TEST_LATER_EMPTY=from-auth-env',
+        'MC_TEST_FIRST_WINS=from-auth-env',
+        'MC_TEST_SHELL_WINS=from-auth-env',
+      ].join('\n')
+    );
+    // root .env.local holds the real values
+    fs.writeFileSync(
+      path.join(root, '.env.local'),
+      [
+        'MC_TEST_EMPTY_FIRST=from-root',
+        'MC_TEST_DQ_EMPTY=from-root-dq',
+        'MC_TEST_SQ_EMPTY=from-root-sq',
+        'MC_TEST_LATER_EMPTY=',
+        'MC_TEST_FIRST_WINS=from-root',
+        'MC_TEST_SHELL_WINS=from-root',
+      ].join('\n')
+    );
+    loadLocalEnvFiles(baseDir);
+    // 1. empty KEY= is filled by a later file
+    assert.strictEqual(process.env.MC_TEST_EMPTY_FIRST, 'from-root');
+    // 2. quoted empties ("" and '') count as empty
+    assert.strictEqual(process.env.MC_TEST_DQ_EMPTY, 'from-root-dq');
+    assert.strictEqual(process.env.MC_TEST_SQ_EMPTY, 'from-root-sq');
+    // 3. an empty value in a later file never overwrites a real earlier value
+    assert.strictEqual(process.env.MC_TEST_LATER_EMPTY, 'from-auth-env');
+    // non-empty values: first file still wins
+    assert.strictEqual(process.env.MC_TEST_FIRST_WINS, 'from-auth-env');
+    // 4. a non-empty shell value beats every file
+    assert.strictEqual(process.env.MC_TEST_SHELL_WINS, 'from-shell');
+    console.log('PASS 9: Empty env-file values do not block a later file; shell and first real value win');
+  } finally {
+    saved.forEach(([k, v]) => (v === undefined ? delete process.env[k] : (process.env[k] = v)));
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+run()
+  .then(() => testEmptyEnvValuesDoNotBlockLaterFiles())
+  .catch((err) => {
+    console.error('TEST FAILED:', err);
+    process.exit(1);
+  });
