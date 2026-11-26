@@ -59,7 +59,27 @@ NEXT_PUBLIC_BADGE_APP_ID=<badge app id>
 NEXT_PUBLIC_ALGORAND_APP_ID=<badge app id>
 ```
 
-## Step 3: Point the app at TestNet
+## Step 3: Register the issuer (opt-in and university role)
+
+The badge app does not check the auth app, but the Badge Manager UI does. An issuer wallet needs `Role = 1` in the auth app's local state. Both steps are done in Lora. The university signup page is now a contact form with no wallet step, and `/super-admin` **cannot** assign the role to an issuer's address. Its on-chain approve path only runs for signups that carry a wallet address, and new signups never do, so walletless approvals there are recorded off-chain only.
+
+**3a. Issuer opts in to the auth app.** In [Lora on TestNet](https://lora.algokit.io/testnet), connect the **issuer** wallet. Open the Txn Wizard and add an Application Call with:
+- App ID: the auth app ID
+- On Complete: **Opt In**
+- No args
+
+Sign and send. This sets the issuer's local `Role` to 0.
+
+**3b. Super admin assigns the university role.** Connect the **super-admin** wallet, the one that created the auth app. Add an Application Call with:
+- App ID: the auth app ID
+- On Complete: **NoOp**
+- Arg 1: the string `assignUniversityRole`, which is `YXNzaWduVW5pdmVyc2l0eVJvbGU=` if Lora asks for base64
+- Arg 2: the issuer's 32-byte public key, not the 58-character address string, as base64. Get it with `node -e "const a=require('algosdk');console.log(Buffer.from(a.decodeAddress(process.argv[1]).publicKey).toString('base64'))" <ISSUER_ADDRESS>`, run from the repo after `npm install`.
+- Accounts (foreign accounts): the issuer address
+
+Sign and send. The contract rejects the call unless the sender is the auth app's creator. Then check `https://lora.algokit.io/testnet/account/<ISSUER_ADDRESS>`: under the auth app's local state, `Role` should be `1`.
+
+## Step 4: Point the app at TestNet
 
 If `.env.local` came from `.env.localnet.example`, switch these back to TestNet, or delete them, since the code defaults to TestNet:
 
@@ -72,7 +92,7 @@ NEXT_PUBLIC_INDEXER_SERVER=https://testnet-idx.algonode.cloud
 
 Do not reuse the LocalNet token or `localhost` URLs against TestNet. Then restart: `npm run dev`. The super-admin page, the university-admin page, and the blockchain debugger should all show the new IDs.
 
-## Step 4: Verify in Lora
+## Step 5: Verify in Lora
 
 - `https://lora.algokit.io/testnet/application/<auth app id>`: should show **not deleted**, the creator should be your super-admin address, and local state should be 1 uint.
 - `https://lora.algokit.io/testnet/application/<badge app id>`: should show **not deleted**, the creator should be your issuer address, and global state should include `contract_version = "2.0"`, `total_badges = 0`, and `total_requests = 0`.
