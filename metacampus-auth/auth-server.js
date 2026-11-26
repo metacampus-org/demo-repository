@@ -19,6 +19,214 @@ const {
   sanitizeReturnTo,
 } = require('./lib/auth-helpers');
 
+// Shared light theme for the proxy's own pages. Mirrors the Badge Manager
+// tokens in app/globals.css. Inline CSS only; no build step or npm packages.
+const PAGE_CSS = `
+    :root {
+      --background: #eef4ff;
+      --foreground: #05070c;
+      --card: #ffffff;
+      --primary: #1a5cff;
+      --accent: #3d9bff;
+      --border: #c5d6ec;
+      --muted: #e4edf8;
+      --muted-foreground: #46607d;
+      --destructive: #c8231c;
+      --radius: 0.75rem;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--background);
+      color: var(--foreground);
+      -webkit-font-smoothing: antialiased;
+    }
+    ::selection { background: var(--primary); color: #ffffff; }
+    .header {
+      border-bottom: 1px solid rgba(197, 214, 236, 0.8);
+      background: rgba(238, 244, 255, 0.9);
+    }
+    .header-inner {
+      max-width: 72rem;
+      margin: 0 auto;
+      padding: 0.75rem 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.75rem; text-decoration: none; color: var(--foreground); }
+    .brand-mark {
+      width: 2.25rem;
+      height: 2.25rem;
+      display: grid;
+      place-items: center;
+      border-radius: 999px;
+      border: 1.5px solid #6bb8ff;
+      background: radial-gradient(circle at 35% 30%, #2a6cff 0%, #0a2a7a 55%, #061428 100%);
+      box-shadow: 0 0 0 1px rgba(61, 155, 255, 0.25);
+      color: #ffffff;
+      font-family: 'Newsreader', 'Iowan Old Style', Georgia, serif;
+      font-size: 1.05rem;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .brand-name {
+      font-family: 'Newsreader', 'Iowan Old Style', Georgia, serif;
+      font-size: 1.25rem;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+    .badge {
+      margin-left: auto;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted-foreground);
+      padding: 0.25rem 0.7rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .main {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2.5rem 1.25rem;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 1px 2px rgba(5, 7, 12, 0.05);
+      padding: 2.25rem 2rem;
+      text-align: center;
+    }
+    .eyebrow {
+      color: var(--primary);
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 0.6rem;
+    }
+    h1 {
+      font-family: 'Newsreader', 'Iowan Old Style', Georgia, serif;
+      font-size: 1.85rem;
+      font-weight: 500;
+      line-height: 1.15;
+      letter-spacing: -0.01em;
+      margin-bottom: 0.6rem;
+      text-wrap: balance;
+    }
+    .subtitle {
+      color: var(--muted-foreground);
+      font-size: 0.95rem;
+      line-height: 1.55;
+      margin-bottom: 1.75rem;
+      text-wrap: pretty;
+    }
+    .error-box {
+      background: #fdf0ef;
+      border: 1px solid #f1c3c0;
+      color: var(--destructive);
+      padding: 0.75rem 1rem;
+      border-radius: 0.6rem;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      margin-bottom: 1.25rem;
+      text-align: left;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82em;
+      background: var(--muted);
+      color: var(--foreground);
+      padding: 0.1em 0.35em;
+      border-radius: 0.3rem;
+    }
+    .actions { display: flex; flex-direction: column; gap: 0.75rem; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.65rem;
+      width: 100%;
+      min-height: 2.75rem;
+      padding: 0.7rem 1.5rem;
+      border-radius: 999px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      text-decoration: none;
+      transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
+      outline: none;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn:focus-visible { box-shadow: 0 0 0 3px rgba(61, 155, 255, 0.5); }
+    .btn-primary {
+      color: #ffffff;
+      background: linear-gradient(145deg, #0d4fd6 0%, #1a5cff 55%, #2a6cff 100%);
+      border: 1px solid rgba(107, 184, 255, 0.45);
+      box-shadow: 0 1px 2px rgba(5, 7, 12, 0.08);
+    }
+    .btn-primary:hover { background: linear-gradient(145deg, #1258e8 0%, #2468ff 55%, #3d8bff 100%); }
+    .btn-outline {
+      color: var(--foreground);
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+    .btn-outline:hover { border-color: var(--accent); color: var(--primary); }
+    .google-icon { width: 20px; height: 20px; background: #ffffff; border-radius: 999px; padding: 2px; flex-shrink: 0; }
+    .back-link {
+      display: inline-block;
+      margin-top: 1.5rem;
+      color: var(--muted-foreground);
+      font-size: 0.875rem;
+      text-decoration: none;
+    }
+    .back-link:hover { color: var(--primary); text-decoration: underline; }
+    @media (max-width: 480px) {
+      .card { padding: 1.75rem 1.25rem; }
+      h1 { font-size: 1.6rem; }
+    }
+`;
+
+function renderPage({ title, badge, body }) {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeHtml(title)} - metaCAMPUS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap">
+  <style>${PAGE_CSS}  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <a href="/" class="brand">
+        <span class="brand-mark" aria-hidden="true">m</span>
+        <span class="brand-name">metaCAMPUS</span>
+      </a>
+      <span class="badge">${escapeHtml(badge)}</span>
+    </div>
+  </header>
+  <main class="main">
+${body}
+  </main>
+</body>
+</html>`;
+}
+
 function renderLoginHtml({ returnTo, googleConfigured, errorMessage }) {
   const escapedReturnTo = encodeURIComponent(sanitizeReturnTo(returnTo));
   const googleHref = `/auth/google?returnTo=${escapedReturnTo}`;
@@ -26,7 +234,7 @@ function renderLoginHtml({ returnTo, googleConfigured, errorMessage }) {
     ? `<div class="error-box" role="alert">${escapeHtml(errorMessage)}</div>`
     : '';
   const buttonHtml = googleConfigured
-    ? `<a href="${googleHref}" class="google-btn">
+    ? `<a href="${googleHref}" class="btn btn-primary google-btn">
         <svg class="google-icon" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="#4285f4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
           <path fill="#34a853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
@@ -39,113 +247,18 @@ function renderLoginHtml({ returnTo, googleConfigured, errorMessage }) {
         Google OAuth is not configured. Set <code>GOOGLE_CLIENT_ID</code> and <code>GOOGLE_CLIENT_SECRET</code> in your environment.
       </div>`;
 
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin Sign In - metaCAMPUS</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      background: #ffffff;
-      color: #111827;
-    }
-    .header {
-      background: #fffbed;
-      border-bottom: 1px solid #d97706;
-      padding: 0.75rem 2rem;
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-    .brand { font-size: 1.125rem; font-weight: 700; color: #111827; text-decoration: none; }
-    .badge {
-      margin-left: auto;
-      background: #d97706;
-      color: #ffffff;
-      padding: 0.25rem 0.75rem;
-      border-radius: 6px;
-      font-size: 0.75rem;
-      font-weight: 600;
-    }
-    .main {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 2rem;
-    }
-    .login-card {
-      background: #ffffff;
-      padding: 2.5rem;
-      border-radius: 12px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-      text-align: center;
-      max-width: 440px;
-      width: 100%;
-      border: 1px solid #e5e7eb;
-    }
-    .login-title { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.5rem; }
-    .login-subtitle { color: #6b7280; margin-bottom: 1.75rem; font-size: 0.95rem; }
-    .error-box {
-      background: #fef2f2;
-      border: 1px solid #fecaca;
-      color: #991b1b;
-      padding: 0.75rem 1rem;
-      border-radius: 8px;
-      font-size: 0.875rem;
-      margin-bottom: 1.25rem;
-      text-align: left;
-    }
-    .google-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.75rem;
-      width: 100%;
-      background: #d97706;
-      color: #ffffff;
-      padding: 0.875rem 1.5rem;
-      border-radius: 8px;
-      font-size: 1rem;
-      font-weight: 600;
-      text-decoration: none;
-      transition: background 0.2s;
-    }
-    .google-btn:hover { background: #b45309; }
-    .google-icon { width: 20px; height: 20px; background: #ffffff; border-radius: 3px; padding: 2px; }
-    .back-link {
-      display: inline-block;
-      margin-top: 1.5rem;
-      color: #6b7280;
-      font-size: 0.875rem;
-      text-decoration: none;
-    }
-    .back-link:hover { color: #111827; text-decoration: underline; }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <a href="/" class="brand">metaCAMPUS</a>
-    <span class="badge">ADMIN AUTH</span>
-  </div>
-  <div class="main">
-    <div class="login-card">
-      <h1 class="login-title">Institution Admin Portal</h1>
-      <p class="login-subtitle">Sign in with an allowlisted Google account to access University Admin or Super Admin tools.</p>
+  return renderPage({
+    title: 'Admin Sign In',
+    badge: 'Admin sign-in',
+    body: `    <div class="card login-card">
+      <p class="eyebrow">Institution Admin Portal</p>
+      <h1 class="login-title">Sign in to manage badges</h1>
+      <p class="subtitle login-subtitle">Sign in with an allowlisted Google account to access University Admin or Super Admin tools.</p>
       ${errorBlock}
       ${buttonHtml}
       <a href="/" class="back-link">Return to public home / student portal</a>
-    </div>
-  </div>
-</body>
-</html>`;
+    </div>`,
+  });
 }
 
 function renderUnauthorizedHtml(reason) {
@@ -162,67 +275,21 @@ function renderUnauthorizedHtml(reason) {
       'Google authentication failed. Please check OAuth configuration and try again.',
   };
   const message = messages[reason] || 'Access denied for this Google account.';
+  const heading = reason === 'oauth_error' ? 'Sign-in failed' : 'Access Denied';
 
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Access Denied - metaCAMPUS</title>
-  <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #ffffff;
-      color: #111827;
-      padding: 2rem;
-    }
-    .card {
-      max-width: 460px;
-      width: 100%;
-      padding: 2.25rem;
-      border-radius: 12px;
-      border: 1px solid #fecaca;
-      background: #fff;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.06);
-      text-align: center;
-    }
-    h1 { color: #991b1b; font-size: 1.5rem; margin-bottom: 0.75rem; }
-    p { color: #4b5563; font-size: 0.95rem; margin-bottom: 1.5rem; line-height: 1.5; }
-    .actions { display: flex; flex-direction: column; gap: 0.75rem; }
-    .btn-primary {
-      display: block;
-      background: #d97706;
-      color: #fff;
-      padding: 0.75rem 1.25rem;
-      border-radius: 8px;
-      text-decoration: none;
-      font-weight: 600;
-    }
-    .btn-secondary {
-      display: block;
-      border: 1px solid #d1d5db;
-      color: #374151;
-      padding: 0.75rem 1.25rem;
-      border-radius: 8px;
-      text-decoration: none;
-    }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h1>Access Denied</h1>
-    <p>${escapeHtml(message)}</p>
-    <div class="actions">
-      <a href="/auth/google" class="btn-primary">Try another Google account</a>
-      <a href="/" class="btn-secondary">Return to Home</a>
-    </div>
-  </div>
-</body>
-</html>`;
+  return renderPage({
+    title: heading,
+    badge: 'Admin sign-in',
+    body: `    <div class="card">
+      <p class="eyebrow">Institution Admin Portal</p>
+      <h1>${escapeHtml(heading)}</h1>
+      <div class="error-box" role="alert">${escapeHtml(message)}</div>
+      <div class="actions">
+        <a href="/auth/google" class="btn btn-primary">Try another Google account</a>
+        <a href="/" class="btn btn-outline">Return to Home</a>
+      </div>
+    </div>`,
+  });
 }
 
 function escapeHtml(str) {
