@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Shield, Users, Award, Clock, CheckCircle, XCircle, Search, ArrowLeft, Eye, Check, X, Hash, BookOpen, Link2, AlertTriangle } from "lucide-react"
 import { badgeService } from "@/lib/badge-service"
-import type { QueueBadgeRequest } from "@/lib/badge-chain-queue"
+import { isApprovedLocallyOnly, type QueueBadgeRequest } from "@/lib/badge-chain-queue"
 import { useToast } from "@/hooks/use-toast"
 
 interface InstitutionStats {
@@ -321,6 +321,11 @@ export default function AdminDashboard() {
                             <Badge variant="outline" className="text-xs" data-testid="queue-source">
                               {request.source === 'chain' ? 'On-chain' : request.source === 'both' ? 'Local + on-chain' : 'Local'}
                             </Badge>
+                            {isApprovedLocallyOnly(request) && (
+                              <Badge variant="outline" className="text-xs border-amber-400 text-amber-800" data-testid="queue-not-on-chain">
+                                Not yet approved on chain
+                              </Badge>
+                            )}
                           </div>
                           <div className="text-sm text-muted-foreground space-y-1">
                             <div className="flex items-center space-x-4">

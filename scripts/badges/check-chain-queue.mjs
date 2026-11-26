@@ -164,6 +164,13 @@ async function unit({ q, r }) {
   ok(statusCases.find((m) => m.id === "chain-" + H2)?.status === "approved" && statusCases.find((m) => m.id === "chain-" + H2)?.source === "both", "status: chain-<hash> record (made at approve) matches; approved on chain -> approved")
   ok(statusCases.find((m) => m.id === "c")?.status === "rejected", "status: rejected locally, not approved on chain -> rejected")
   ok(q.mergeBadgeQueue([{ id: H3, status: "pending", courseName: "Id is hash" }], chain).filter((m) => m.onChainHash === H3).length === 1, "merge: local record whose id is the hash dedupes too")
+
+  // --- "not yet approved on chain" label
+  const lo = q.isApprovedLocallyOnly
+  ok(lo({ status: "approved", source: "both", onChainApproved: false }) === true, "label: approved locally, chain not approved -> label shown")
+  ok(lo({ status: "approved", source: "chain", onChainApproved: undefined }) === true, "label: chain-only row approved locally -> label shown")
+  ok(lo({ status: "approved", source: "both", onChainApproved: true }) === false, "label: approved on chain -> no label")
+  ok(lo({ status: "approved", source: "local" }) === false && lo({ status: "pending", source: "both", onChainApproved: false }) === false && lo(null) === false, "label: local-only, pending or missing rows -> no label")
   ok(q.mergeBadgeQueue(null, null).length === 0 && q.mergeBadgeQueue([null, 5], []).length === 0, "merge: null / junk input -> empty, no throw")
 
   // --- approve args

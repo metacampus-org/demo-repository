@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { writeFile } from 'fs/promises'
+import { mkdir, writeFile } from 'fs/promises'
 import { join } from 'path'
 
 /**
@@ -56,7 +56,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const filePath = join(process.cwd(), 'data', 'storage.json')
+    const dataDir = join(process.cwd(), 'data')
+    // A fresh clone has no data/ folder; create it instead of failing with 500.
+    await mkdir(dataDir, { recursive: true })
+    const filePath = join(dataDir, 'storage.json')
     await writeFile(filePath, JSON.stringify(data, null, 2))
 
     return NextResponse.json({

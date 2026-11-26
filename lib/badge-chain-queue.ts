@@ -342,6 +342,17 @@ export function mergeBadgeQueue(localRequests: any[] | undefined | null, chainRe
 }
 
 /**
+ * True when a row is approved in local storage but the badge contract has no
+ * approved<hash> for it yet. Badge Manager Approve does not sign or send, so
+ * today every local approval of an on-chain request is in this state.
+ */
+export function isApprovedLocallyOnly(row: Pick<QueueBadgeRequest, "status" | "source" | "onChainApproved"> | null | undefined): boolean {
+  if (!row || row.status !== "approved") return false
+  if (row.source !== "chain" && row.source !== "both") return false
+  return row.onChainApproved !== true
+}
+
+/**
  * App args for approve_badge_request. Arg 1 must be the same bytes the
  * request was created with, so approved<hash> lines up with badge_request<hash>:
  * the chain hash for chain requests, the local id otherwise (unchanged).
