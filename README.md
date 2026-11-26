@@ -122,4 +122,17 @@ node auth-server.js
 
 ---
 
+## mC Wallet student sign-in (local LAN testing)
+
+Students sign in to `/student` using the **mC Wallet** iOS app. The QR code embeds an `mcwallet://auth?...&callback=<base>/api/auth/mc-wallet/callback` deep link that the phone calls directly, so the callback host cannot be `localhost`.
+
+- **Environment variable (`.env.local`):**
+  ```bash
+  MC_WALLET_CALLBACK_BASE_URL=http://<your-mac-LAN-IP>:3001
+  ```
+- **LAN fallback in development:** When `MC_WALLET_CALLBACK_BASE_URL` is unset in `npm run dev`, the server automatically selects the machine's first non-internal LAN IPv4 address (skipping loopback, link-local `169.254.x.x`, and virtual/Docker bridge interfaces) with port `3001` (`AUTH_PORT`). In production (`next start`), `MC_WALLET_CALLBACK_BASE_URL` is **required** and never falls back to `localhost`.
+- **Network binding & Wi-Fi:** Both `npm run dev` (`next dev -H 0.0.0.0`) and `metacampus-auth/auth-server.js` (`0.0.0.0:3001`) listen on all interfaces so requests from your phone reach the proxy and app, while keeping `http://localhost:3001/auth/google/callback` working for Google OAuth. **Your iPhone and Mac must be on the same Wi-Fi network** (and allow incoming connections on port `3001` in macOS Firewall if enabled).
+
+---
+
 *metaCAMPUS — credentials on Algorand. Hashes show integrity; they are not a FERPA certification or legal opinion.*

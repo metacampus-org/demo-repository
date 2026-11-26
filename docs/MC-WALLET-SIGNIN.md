@@ -34,7 +34,7 @@ The poll token never appears in the QR code. A person who scans someone else's Q
 | Variable | Purpose |
 |---|---|
 | `NEXT_PUBLIC_MC_WALLET_DOWNLOAD_URL` | Target of the "Get mC Wallet" QR. Defaults to the placeholder `https://mc-wallet.invalid/download-placeholder`, because there is no App Store or TestFlight link yet. |
-| `NEXT_PUBLIC_PORTAL_URL` | The origin the phone posts back to. For LAN testing, set it to `http://<mac-lan-ip>:3000`, not localhost. |
+| `MC_WALLET_CALLBACK_BASE_URL` | Callback base URL embedded in the QR deep link (e.g. `http://<your-mac-LAN-IP>:3001`). In dev, falls back to the first non-internal LAN IPv4 + port `3001`. Required in production (also falls back to legacy `NEXT_PUBLIC_PORTAL_URL` if set). |
 | `AUTH_SESSION_SECRET` | HMAC secret for session tokens. Required in production. |
 
 ## Limits

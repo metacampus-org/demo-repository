@@ -11,7 +11,7 @@ import { McWalletDownloadQr } from "@/components/mc-wallet-download-qr"
 
 type Phase = "starting" | "waiting" | "opened" | "verified" | "expired" | "error"
 
-type SessionInfo = { sid: string; pollToken: string; deepLink: string; expiresAt: number; origin: string }
+type SessionInfo = { sid: string; pollToken: string; deepLink: string; callback: string; expiresAt: number; origin: string }
 
 const POLL_MS = 2500
 
@@ -42,9 +42,18 @@ export function McWalletSignInDialog() {
     setSession(null)
     try {
       const res = await fetch("/api/auth/mc-wallet/session", { method: "POST" })
-      const data = await res.json()
-      if (!res.ok || !data.success) throw new Error(data.error || "Could not start sign-in")
-      setSession({ sid: data.sid, pollToken: data.pollToken, deepLink: data.deepLink, expiresAt: data.expiresAt, origin: data.origin })
+      const data = await res.json().catch(() => null)
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || data?.error || `Could not start sign-in (HTTP ${res.status})`)
+      }
+      setSession({
+        sid: data.sid,
+        pollToken: data.pollToken,
+        deepLink: data.deepLink,
+        callback: data.callback,
+        expiresAt: data.expiresAt,
+        origin: data.origin,
+      })
       setPhase("waiting")
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not start sign-in")
@@ -73,15 +82,24 @@ export function McWalletSignInDialog() {
           `/api/auth/mc-wallet/session?sid=${encodeURIComponent(session.sid)}&poll=${encodeURIComponent(session.pollToken)}`,
           { cache: "no-store" }
         )
-        const data = await res.json()
+        const data = await res.json().catch(() => null)
         if (cancelled) return
-        if (data.status === "verified" && data.token) {
+        if (!res.ok) {
+          if (res.status === 404) {
+            setPhase("expired")
+            return
+          }
+          setError(data?.message || data?.error || `Sign-in check failed (HTTP ${res.status})`)
+          setPhase("error")
+          return
+        }
+        if (data?.status === "verified" && data?.token) {
           setSignedAddress(data.address)
           setPhase("verified")
           setTimeout(() => completeMcWalletSignIn(data.address, data.token, data.expiresInSec), 900)
           return
         }
-        if (data.status === "expired" || res.status === 404) {
+        if (data?.status === "expired") {
           setPhase("expired")
           return
         }
@@ -168,6 +186,14 @@ export function McWalletSignInDialog() {
                   <Loader2 className="h-8 w-8 animate-spin text-primary" aria-label="Preparing sign-in" />
                 )}
               </div>
+              {session?.callback && phase === "waiting" && (
+                <p
+                  className="max-w-[18rem] break-all font-mono text-[11px] text-muted-foreground"
+                  data-testid="mc-wallet-callback-url"
+                >
+                  Callback: {session.callback}
+                </p>
+              )}
               <div className="space-y-1">
                 <p className="flex items-center justify-center gap-1.5 text-sm font-semibold">
                   <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />

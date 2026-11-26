@@ -551,8 +551,9 @@ function createAuthApp(overrides = {}) {
 
 if (require.main === module) {
   const { app, port, nextAppUrl, callbackUrl } = createAuthApp();
-  app.listen(port, () => {
-    console.log(`[metacampus-auth] Listening on http://localhost:${port}`);
+  const host = process.env.AUTH_HOST || '0.0.0.0';
+  app.listen(port, host, () => {
+    console.log(`[metacampus-auth] Listening on http://${host}:${port} (local: http://localhost:${port})`);
     console.log(`[metacampus-auth] Proxying to Next.js at ${nextAppUrl}`);
     console.log(`[metacampus-auth] Google OAuth callback URL: ${callbackUrl}`);
   });

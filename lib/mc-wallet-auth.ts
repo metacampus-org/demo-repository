@@ -18,6 +18,7 @@
  * Storage is an in-memory Map on globalThis: fine for `next dev` / `next start`
  * on one machine, NOT for multi-instance serverless. Swap for Redis/SQLite there.
  */
+import os from "os"
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto"
 import algosdk from "algosdk"
 import { verifyCompressed } from "falcon-1024"
@@ -70,9 +71,73 @@ export function buildSignInMessage(origin: string, sid: string, nonce: string): 
   ].join("\n")
 }
 
-export function resolvePortalOrigin(requestOrigin: string): string {
-  const configured = process.env.NEXT_PUBLIC_PORTAL_URL?.trim()
-  return normalizeOrigin(configured || requestOrigin)
+export class ServerMisconfiguredError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "ServerMisconfiguredError"
+  }
+}
+
+const SKIPPED_INTERFACE_RE =
+  /^(lo\d*|docker\d*|br-[0-9a-f]+|veth[0-9a-f]+|virbr\d*|vboxnet\d*|vmnet\d*|tun\d*|tap\d*|wg\d*|tailscale\d*|utun\d*)$/i
+
+function isPrivateLanIpv4(addr: string): boolean {
+  if (addr.startsWith("192.168.") || addr.startsWith("10.")) return true
+  const parts = addr.split(".").map(Number)
+  return parts.length === 4 && parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31
+}
+
+export function findFirstLanIpv4(): string | null {
+  const nets = os.networkInterfaces()
+  const candidates: string[] = []
+
+  for (const [name, addrs] of Object.entries(nets)) {
+    if (!addrs || SKIPPED_INTERFACE_RE.test(name)) continue
+    for (const entry of addrs) {
+      const family = typeof entry.family === "string" ? entry.family : entry.family === 4 ? "IPv4" : ""
+      if (family !== "IPv4") continue
+      if (entry.internal) continue
+      if (entry.address.startsWith("169.254.")) continue
+      candidates.push(entry.address)
+    }
+  }
+
+  if (candidates.length === 0) return null
+  return candidates.find(isPrivateLanIpv4) ?? candidates[0]
+}
+
+/**
+ * Resolves the reachable callback base URL (scheme://host[:port]) embedded in the mC Wallet QR deep link.
+ * - Uses MC_WALLET_CALLBACK_BASE_URL (or legacy NEXT_PUBLIC_PORTAL_URL) when set.
+ * - In development/test when unset, falls back to the host's first non-internal LAN IPv4 + auth proxy port (3001).
+ * - In production, requires MC_WALLET_CALLBACK_BASE_URL and never falls back to localhost.
+ */
+export function resolveCallbackBaseUrl(): string {
+  const configured =
+    process.env.MC_WALLET_CALLBACK_BASE_URL?.trim() ||
+    process.env.NEXT_PUBLIC_PORTAL_URL?.trim()
+
+  if (configured) {
+    return normalizeOrigin(configured)
+  }
+
+  if (process.env.NODE_ENV === "production") {
+    throw new ServerMisconfiguredError("MC_WALLET_CALLBACK_BASE_URL is not set")
+  }
+
+  const lanIp = findFirstLanIpv4()
+  if (!lanIp) {
+    throw new ServerMisconfiguredError(
+      "Could not detect a non-internal LAN IPv4 address; set MC_WALLET_CALLBACK_BASE_URL"
+    )
+  }
+
+  const port = process.env.AUTH_PORT?.trim() || "3001"
+  return `http://${lanIp}:${port}`
+}
+
+export function resolvePortalOrigin(_requestOrigin?: string): string {
+  return resolveCallbackBaseUrl()
 }
 
 export function createSignInSession(origin: string) {
@@ -141,6 +206,7 @@ export type CallbackBody = {
   v?: string
   sid?: string
   nonce?: string
+  origin?: string
   address?: string
   publicKey?: string
   salt?: number
@@ -180,6 +246,17 @@ export function handleCallback(body: CallbackBody): CallbackResult {
   if (!session || Date.now() > session.expiresAt) return { ok: false, status: 410, error: "Sign-in request expired. Scan a new QR." }
   if (session.status !== "pending") return { ok: false, status: 409, error: "Sign-in request already used" }
   if (!safeEqual(session.nonce, body.nonce)) return { ok: false, status: 401, error: "Nonce mismatch" }
+  if (typeof body.origin === "string" && body.origin.trim()) {
+    let providedOrigin: string
+    try {
+      providedOrigin = normalizeOrigin(body.origin.trim())
+    } catch {
+      return { ok: false, status: 400, error: "Invalid callback origin" }
+    }
+    if (!safeEqual(session.origin, providedOrigin)) {
+      return { ok: false, status: 401, error: "Origin mismatch" }
+    }
+  }
 
   // Native Falcon accounts only: the address must be derived from this exact public key.
   if (falconAddress(publicKey, body.salt as number) !== body.address) {
@@ -196,15 +273,19 @@ export function handleCallback(body: CallbackBody): CallbackResult {
   return { ok: true, address: body.address }
 }
 
-function getSessionSecret(): string {
+export function getSessionSecret(): string {
   const secret = process.env.AUTH_SESSION_SECRET || process.env.STORAGE_INTERNAL_KEY
   if (!secret) {
     if (process.env.NODE_ENV === "production") {
-      throw new Error("AUTH_SESSION_SECRET (or STORAGE_INTERNAL_KEY) must be set")
+      throw new ServerMisconfiguredError("AUTH_SESSION_SECRET is not set")
     }
     return "dev-only-insecure-secret-change-me"
   }
   return secret
+}
+
+export function assertSessionSecretConfigured(): void {
+  getSessionSecret()
 }
 
 /** Same token format as app/api/auth/challenge and lib/server-auth.verifySessionToken. */
