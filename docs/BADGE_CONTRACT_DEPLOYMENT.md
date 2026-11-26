@@ -29,6 +29,9 @@ I3ByYWdtYSB2ZXJzaW9uIDYKdHhuIEFwcGxpY2F0aW9uSUQKaW50IDAKPT0KYm56IG1haW5fbDEwCnR4
 I3ByYWdtYSB2ZXJzaW9uIDYKaW50IDEKcmV0dXJuCg==
 ```
 
+This is the TEAL v6 *source* program, base64-encoded, and it matches `source.clear` in `docs/metacampus-badge.arc32.json`. Do not paste compiled bytecode, and do not prefix this value with other base64 (a previous typo, `BoEBQw==`, would make Lora reject or miscompile the clear program).
+
+
 ### Step 3: Set State Schema
 
 **IMPORTANT - Use these exact values:**
@@ -58,7 +61,7 @@ NEXT_PUBLIC_BADGE_APP_ID=
 
 ## After deployment
 
-Copy the new application id from hosted Lora into `.env.local` as `NEXT_PUBLIC_BADGE_APP_ID`. Do not commit that id. This repo does not run an Algod node.
+Copy the new application id from hosted Lora into `.env.local` as `NEXT_PUBLIC_BADGE_APP_ID`. Do not commit that id. This repo does not run an Algod node. Confirm the app at `https://lora.algokit.io/testnet/application/<APP_ID>` (LocalNet: `https://lora.algokit.io/localnet/application/<APP_ID>`, with LocalNet running and selected in Lora, or via `algokit explore`).
 
 ---
 

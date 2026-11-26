@@ -12,8 +12,8 @@ The IDs in the old hackathon README (`733353488` auth, `733353489` badge) were n
 |---|---|---|
 | Auth / role app | `NEXT_PUBLIC_APP_ID` | `lib/algorand-client.ts` (wallet context, super-admin, approve-university, update-transcript, server auth) |
 | Super admin | `NEXT_PUBLIC_SUPER_ADMIN_WALLET` = the address that **created** the auth app | `lib/auth-service.ts`, `lib/env-validation.ts` |
-| Badge app | `NEXT_PUBLIC_BADGE_APP_ID` | `lib/badge-service.ts` (university-admin and student pages) |
-| Badge app (same ID) | `NEXT_PUBLIC_ALGORAND_APP_ID` | `lib/algorand.ts` (`/api/blockchain/verify-badge`), `components/blockchain-debugger.tsx` |
+| Badge app | `NEXT_PUBLIC_BADGE_APP_ID` | `lib/app-ids.ts`, used by `lib/badge-service.ts` (university-admin and student pages), `lib/algorand.ts` (`/api/blockchain/verify-badge`) and `components/blockchain-debugger.tsx` |
+| Badge app, legacy alias (optional) | `NEXT_PUBLIC_ALGORAND_APP_ID` | Read only when `NEXT_PUBLIC_BADGE_APP_ID` is unset. Badge app only; never set it to the auth app ID. |
 | Transcript app (optional) | `NEXT_PUBLIC_TRANSCRIPT_APP_ID` | `lib/transcript-service.ts`. Leave this unset unless you deploy a separate transcript app. |
 
 Put the values in `.env.local` for local runs, or in the Vercel project's env for hosted runs. **Never commit `.env.local`.** `NEXT_PUBLIC_*` values are compiled into the build, so restart `npm run dev`, or redeploy on Vercel, after you change them.
@@ -52,12 +52,13 @@ The badge contract is in `docs/metacampus-badge.arc32.json`. It uses TEAL v6 and
 
 **Option B, the Lora transaction wizard:** follow `docs/BADGE_CONTRACT_DEPLOYMENT.md`. It has the same programs and schema, entered by hand.
 
-Set the badge ID in **both** variables:
+Set the badge ID:
 
 ```bash
 NEXT_PUBLIC_BADGE_APP_ID=<badge app id>
-NEXT_PUBLIC_ALGORAND_APP_ID=<badge app id>
 ```
+
+`NEXT_PUBLIC_ALGORAND_APP_ID` is an optional legacy alias for the badge app, read only when `NEXT_PUBLIC_BADGE_APP_ID` is unset. Empty values and `0` count as unset, and there is no default ID: a missing auth or badge ID fails with an error naming the variable. See `.env.example`.
 
 ## Step 3: Register the issuer (opt-in and university role)
 

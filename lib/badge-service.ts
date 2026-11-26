@@ -1,6 +1,7 @@
 // metaCAMPUS Badge Service - Blockchain integration for badge management
 import algosdk from "algosdk"
 import { algodClient } from "./algorand"
+import { getBadgeAppId } from "./app-ids"
 import { fileStorageService } from "./file-storage-service"
 
 // algodClient follows NEXT_PUBLIC_NETWORK and NEXT_PUBLIC_ALGOD_SERVER/PORT/TOKEN
@@ -28,10 +29,9 @@ export interface Badge {
   blockchainTxId: string
 }
 
-// Smart Contract Application ID for Badge Management
-export const BADGE_APP_ID = process.env.NEXT_PUBLIC_BADGE_APP_ID
-  ? Number.parseInt(process.env.NEXT_PUBLIC_BADGE_APP_ID)
-  : 0
+// Badge application ID from NEXT_PUBLIC_BADGE_APP_ID (legacy alias: NEXT_PUBLIC_ALGORAND_APP_ID).
+// 0 means unset; on-chain calls are skipped until it is set.
+export const BADGE_APP_ID = getBadgeAppId() ?? 0
 
 export class BadgeService {
   

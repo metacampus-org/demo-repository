@@ -1,5 +1,6 @@
 import algosdk from 'algosdk'
 import { resolveAlgodConfig, resolveIndexerConfig } from './algorand-network'
+import { getAuthAppId, requireAuthAppId } from './app-ids'
 
 /**
  * Algorand Client Service
@@ -33,11 +34,13 @@ export class AlgorandClient {
       indexerConfig.port,
     )
 
-    // Load app ID from environment variables
-    this.appId = parseInt(process.env.NEXT_PUBLIC_APP_ID || '0')
-    
+    // Load auth / role app ID from NEXT_PUBLIC_APP_ID only (no hardcoded fallback).
+    this.appId = getAuthAppId() ?? 0
+
     if (this.appId === 0) {
-      console.warn('NEXT_PUBLIC_APP_ID not set or is 0. Smart contract interactions will fail.')
+      console.warn(
+        'NEXT_PUBLIC_APP_ID is unset or 0. Set it in .env.local after deploy; smart contract interactions will throw until then.',
+      )
     }
   }
 
@@ -262,7 +265,7 @@ export class AlgorandClient {
    */
   public async optInToApp(address: string): Promise<algosdk.Transaction> {
     if (this.appId === 0) {
-      throw new Error('Smart contract application ID not configured. Please set NEXT_PUBLIC_APP_ID.')
+      requireAuthAppId()
     }
 
     return this.executeWithErrorHandling(async () => {
@@ -285,7 +288,7 @@ export class AlgorandClient {
    */
   public async assignUniversityRole(creatorAddress: string, targetAddress: string): Promise<algosdk.Transaction> {
     if (this.appId === 0) {
-      throw new Error('Smart contract application ID not configured. Please set NEXT_PUBLIC_APP_ID.')
+      requireAuthAppId()
     }
 
     // Validate addresses
@@ -336,7 +339,7 @@ export class AlgorandClient {
    */
   public async getUserRole(address: string): Promise<number> {
     if (this.appId === 0) {
-      throw new Error('Smart contract application ID not configured. Please set NEXT_PUBLIC_APP_ID.')
+      requireAuthAppId()
     }
 
     return this.executeWithErrorHandling(async () => {

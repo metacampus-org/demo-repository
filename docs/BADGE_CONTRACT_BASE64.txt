@@ -10,6 +10,8 @@ I3ByYWdtYSB2ZXJzaW9uIDYKaW50IDEKcmV0dXJuCg==
 
 STATE SCHEMA:
 - Global Byte Slices: 10
-- Global Integers: 2
+- Global Integers: 10
 - Local Byte Slices: 0
 - Local Integers: 0
+
+This schema must match docs/metacampus-badge.arc32.json (10 global byte slices, 10 global integers, 0 local). Prefer that ARC-32 file or docs/BADGE_CONTRACT_DEPLOYMENT.md when deploying.

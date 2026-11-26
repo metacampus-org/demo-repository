@@ -5,6 +5,8 @@
  * and provides helpful error messages if configuration is missing or invalid.
  */
 
+import { getAuthAppId, getBadgeAppId } from "./app-ids"
+
 interface EnvValidationResult {
   isValid: boolean;
   errors: string[];
@@ -18,10 +20,10 @@ export function validateEnvironment(): EnvValidationResult {
   const errors: string[] = [];
   const warnings: string[] = [];
 
-  // Required variables for new Pera Wallet + Smart Contract architecture
+  // Required variables for wallet + smart contract architecture
   const requiredVars = {
-    NEXT_PUBLIC_ALGOD_URL: process.env.NEXT_PUBLIC_ALGOD_URL,
-    NEXT_PUBLIC_INDEXER_URL: process.env.NEXT_PUBLIC_INDEXER_URL,
+    NEXT_PUBLIC_ALGOD_URL: process.env.NEXT_PUBLIC_ALGOD_URL || process.env.NEXT_PUBLIC_ALGOD_SERVER,
+    NEXT_PUBLIC_INDEXER_URL: process.env.NEXT_PUBLIC_INDEXER_URL || process.env.NEXT_PUBLIC_INDEXER_SERVER,
     NEXT_PUBLIC_APP_ID: process.env.NEXT_PUBLIC_APP_ID,
     NEXT_PUBLIC_SUPER_ADMIN_WALLET: process.env.NEXT_PUBLIC_SUPER_ADMIN_WALLET,
   };
@@ -33,22 +35,18 @@ export function validateEnvironment(): EnvValidationResult {
     NEXT_PUBLIC_ALGORAND_APP_ID: process.env.NEXT_PUBLIC_ALGORAND_APP_ID,
   };
 
-  // Check for missing required variables
+  // Check for missing required variables (app IDs are validated separately).
   Object.entries(requiredVars).forEach(([key, value]) => {
+    if (key === 'NEXT_PUBLIC_APP_ID') {
+      return;
+    }
     if (!value || value === '' || value.includes('YOUR_')) {
       // Allow localhost URLs for development
       if (key.includes('URL') && value?.includes('localhost')) {
         return;
       }
-      // Allow APP_ID of 0 before deployment
-      if (key === 'NEXT_PUBLIC_APP_ID' && value === '0') {
-        warnings.push(
-          `${key} is set to 0. Update this after deploying the smart contract.`
-        );
-        return;
-      }
       errors.push(
-        `Missing or invalid ${key}. Please check your .env.local file.`
+        `Missing or invalid ${key}. Please check your .env.local file (see .env.example or .env.localnet.example).`
       );
     }
   });
@@ -80,18 +78,39 @@ export function validateEnvironment(): EnvValidationResult {
     }
   }
 
-  // Validate App ID
-  const appId = requiredVars.NEXT_PUBLIC_APP_ID;
-  if (appId && appId !== '0' && isNaN(Number(appId))) {
+  // App IDs come only from env. Empty values and 0 count as unset; there is no default.
+  let authId: number | undefined
+  let badgeId: number | undefined
+  let authParseFailed = false
+  let badgeParseFailed = false
+  try {
+    authId = getAuthAppId();
+  } catch (error) {
+    authParseFailed = true
+    errors.push(error instanceof Error ? error.message : String(error));
+  }
+  try {
+    badgeId = getBadgeAppId();
+  } catch (error) {
+    badgeParseFailed = true
+    errors.push(error instanceof Error ? error.message : String(error));
+  }
+  if (!authParseFailed && !authId) {
     errors.push(
-      'NEXT_PUBLIC_APP_ID must be a valid number.'
+      'NEXT_PUBLIC_APP_ID is unset, empty, or 0. Deploy the auth / role app and set NEXT_PUBLIC_APP_ID in .env.local (see .env.example). There is no default application id.'
+    );
+  }
+  if (!badgeParseFailed && !badgeId) {
+    warnings.push(
+      'NEXT_PUBLIC_BADGE_APP_ID is unset, empty, or 0 (NEXT_PUBLIC_ALGORAND_APP_ID is a legacy alias). On-chain badge calls will throw until a badge app id is set in .env.local. On LocalNet, per-campus badge ids live in localnet/.state.json.'
     );
   }
 
   // Validate network configuration (NEXT_PUBLIC_NETWORK is the preferred name;
   // NEXT_PUBLIC_ALGORAND_NETWORK remains as an alias).
-  const network =
-    process.env.NEXT_PUBLIC_NETWORK || process.env.NEXT_PUBLIC_ALGORAND_NETWORK;
+  const network = (
+    process.env.NEXT_PUBLIC_NETWORK || process.env.NEXT_PUBLIC_ALGORAND_NETWORK || ''
+  ).trim().toLowerCase();
   const validNetworks = ['localnet', 'testnet', 'mainnet'];
   if (network && !validNetworks.includes(network)) {
     warnings.push(
@@ -107,7 +126,7 @@ export function validateEnvironment(): EnvValidationResult {
     
     if (!hasEnvFile) {
       errors.push(
-        'No .env.local file detected. Please copy .env.local.example to .env.local and configure your environment variables.'
+        'No .env.local file detected. Copy .env.example (TestNet) or .env.localnet.example (LocalNet) to .env.local and fill in the values.'
       );
     }
   }
@@ -129,10 +148,10 @@ export function logValidationResults(result: EnvValidationResult): void {
       console.error(`  ${index + 1}. ${error}`);
     });
     console.error('\n📖 Setup Instructions:');
-    console.error('  1. Copy .env.local.example to .env.local');
-    console.error('  2. Follow the setup guide in docs/EC2_ALGORAND_NODE_SETUP.md');
-    console.error('  3. Deploy the smart contract (task 2)');
-    console.error('  4. Configure all required environment variables\n');
+    console.error('  1. Copy .env.example (TestNet) or .env.localnet.example (LocalNet) to .env.local');
+    console.error('  2. Deploy the auth app (public/deploy.html or Lora on TestNet; npm run localnet:deploy on LocalNet)');
+    console.error('  3. Set NEXT_PUBLIC_APP_ID and, for badge calls, NEXT_PUBLIC_BADGE_APP_ID. Do not commit app ids.');
+    console.error('  4. Restart the dev server after changing .env.local\n');
   }
 
   if (result.warnings.length > 0) {
@@ -199,7 +218,7 @@ export const envConfig = {
     indexerUrl: () => getOptionalEnv('NEXT_PUBLIC_INDEXER_URL', 'http://localhost:8980'),
     algodToken: () => getOptionalEnv('NEXT_PUBLIC_ALGOD_TOKEN', ''),
     indexerToken: () => getOptionalEnv('NEXT_PUBLIC_INDEXER_TOKEN', ''),
-    appId: () => getOptionalEnv('NEXT_PUBLIC_APP_ID', '0'),
+    appId: () => (getAuthAppId() ? String(getAuthAppId()) : ''),
     network: () => getOptionalEnv('NEXT_PUBLIC_ALGORAND_NETWORK', 'testnet'),
   },
   auth: {
@@ -219,6 +238,6 @@ export const envConfig = {
   legacy: {
     web3authClientId: () => getOptionalEnv('NEXT_PUBLIC_WEB3AUTH_CLIENT_ID', ''),
     web3authNetwork: () => getOptionalEnv('NEXT_PUBLIC_WEB3AUTH_NETWORK', ''),
-    algorandAppId: () => getOptionalEnv('NEXT_PUBLIC_ALGORAND_APP_ID', ''),
+    algorandAppId: () => (getBadgeAppId() ? String(getBadgeAppId()) : ''),
   },
 };

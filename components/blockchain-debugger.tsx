@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
+import { getBadgeAppId, getAuthAppId } from "@/lib/app-ids"
 
 interface DebugResponse {
   timestamp: string
@@ -129,15 +130,15 @@ export default function BlockchainDebugger() {
         <CardContent>
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>
-              <strong>App ID:</strong> {process.env.NEXT_PUBLIC_ALGORAND_APP_ID || 'NOT_SET'}
+              <strong>App ID:</strong> {(getAuthAppId() ?? getBadgeAppId()) ? String(getAuthAppId() ?? getBadgeAppId()) : 'NOT_SET'}
             </div>
             <div>
               <strong>Network:</strong> {process.env.NEXT_PUBLIC_ALGORAND_NODE_URL?.includes('testnet') ? 'Testnet' : 'Local/Unknown'}
             </div>
             <div>
               <strong>Smart Contract:</strong> 
-              <Badge variant={process.env.NEXT_PUBLIC_ALGORAND_APP_ID ? 'default' : 'destructive'} className="ml-2">
-                {process.env.NEXT_PUBLIC_ALGORAND_APP_ID ? 'Configured' : 'Not Deployed'}
+              <Badge variant={(getAuthAppId() || getBadgeAppId()) ? 'default' : 'destructive'} className="ml-2">
+                {(getAuthAppId() || getBadgeAppId()) ? 'Configured' : 'Not Deployed'}
               </Badge>
             </div>
             <div>
@@ -264,10 +265,10 @@ export default function BlockchainDebugger() {
             <strong>1. Test with Sample Hash:</strong> Use the pre-filled test hash to see fallback verification
           </div>
           <div>
-            <strong>2. Deploy Smart Contract:</strong> Follow the DEPLOYMENT.md guide to deploy your contract
+            <strong>2. Deploy Smart Contract:</strong> Follow localnet/README.md or docs/BADGE_CONTRACT_DEPLOYMENT.md to deploy the contracts
           </div>
           <div>
-            <strong>3. Update Environment:</strong> Set NEXT_PUBLIC_ALGORAND_APP_ID after deployment
+            <strong>3. Update Environment:</strong> Set NEXT_PUBLIC_APP_ID (auth) and NEXT_PUBLIC_BADGE_APP_ID (badge) in .env.local after deployment
           </div>
           <div>
             <strong>4. Onboard Student:</strong> Use the admin interface to add a student to the blockchain

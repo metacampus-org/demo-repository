@@ -244,7 +244,7 @@
                 <span class="result-value" id="deployer-addr"></span>
             </div>
             <div class="result-item">
-                <span class="result-label">View on AlgoExplorer:</span>
+                <span class="result-label">View on Lora:</span>
                 <a href="#" id="explorer-link" target="_blank" style="color: #15803d;">Open</a>
             </div>
         </div>
@@ -469,9 +469,12 @@ return`;
                 log('', 'info');
                 log('Next steps:', 'info');
                 log(`1. Copy the Application ID: ${appId}`, 'info');
-                log('2. Update your .env.local file:', 'info');
+                log('2. Confirm it in Lora:', 'info');
+                log(`   https://lora.algokit.io/testnet/application/${appId}`, 'info');
+                log('3. Update your .env.local file (no default id; do not reuse a deleted one):', 'info');
                 log(`   NEXT_PUBLIC_APP_ID=${appId}`, 'info');
-                log('3. Restart your dev server: npm run dev', 'info');
+                log(`   NEXT_PUBLIC_SUPER_ADMIN_WALLET=${accountAddress}`, 'info');
+                log('4. Restart your dev server: npm run dev', 'info');
                 
             } catch (error) {
                 log(`Deployment failed: ${error.message}`, 'error');

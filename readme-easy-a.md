@@ -57,7 +57,7 @@ npm install
 # or
 pnpm install
 
-# Set environment variables in .env.local (gitignored). There is no .env.example in this repo.
+# Copy .env.example (TestNet) or .env.localnet.example (LocalNet) to .env.local (gitignored).
 # Do not commit app ids or keys.
 
 # Run development server

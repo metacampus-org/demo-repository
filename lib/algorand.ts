@@ -1,5 +1,6 @@
 import algosdk from "algosdk"
 import { resolveAlgodConfig, resolveIndexerConfig } from "./algorand-network"
+import { getBadgeAppId, requireBadgeAppId } from "./app-ids"
 const crypto = require("crypto")
 
 // Default remains public TestNet (same host, port, and empty token as before).
@@ -41,10 +42,9 @@ async function loadContractABI() {
   return contractABI
 }
 
-// Smart contract application ID (will be set after deployment)
-export const METACAMPUS_APP_ID = process.env.NEXT_PUBLIC_ALGORAND_APP_ID 
-  ? Number.parseInt(process.env.NEXT_PUBLIC_ALGORAND_APP_ID) 
-  : 0
+// Badge application ID from NEXT_PUBLIC_BADGE_APP_ID (legacy alias: NEXT_PUBLIC_ALGORAND_APP_ID).
+// 0 means unset; methods that talk to the chain call requireBadgeAppId().
+export const METACAMPUS_APP_ID = getBadgeAppId() ?? 0
 
 // Badge smart contract interface
 export interface BadgeRequest {
@@ -96,6 +96,7 @@ export class AlgorandService {
 
   static async createBadgeRequest(request: BadgeRequest, senderAccount: algosdk.Account) {
     try {
+      requireBadgeAppId()
       const abi = await loadContractABI()
       if (!abi) {
         throw new Error("Contract ABI not loaded")
@@ -128,6 +129,7 @@ export class AlgorandService {
 
   static async approveBadgeRequest(requestId: string, adminAccount: algosdk.Account) {
     try {
+      requireBadgeAppId()
       const abi = await loadContractABI()
       if (!abi) {
         throw new Error("Contract ABI not loaded")
@@ -157,7 +159,7 @@ export class AlgorandService {
   static async verifyBadge(badgeHash: string, studentId: string): Promise<{ verified: boolean; badge?: MetaBadge }> {
     try {
       if (METACAMPUS_APP_ID === 0) {
-        throw new Error("Smart contract not deployed. Please set NEXT_PUBLIC_ALGORAND_APP_ID environment variable.")
+        requireBadgeAppId()
       }
 
       // For client-side calls, skip ABI and go directly to state reading
@@ -244,7 +246,7 @@ export class AlgorandService {
   static async getBadgeRequestStatus(requestId: string): Promise<{ exists: boolean; approved: boolean; timestamp?: number }> {
     try {
       if (METACAMPUS_APP_ID === 0) {
-        throw new Error("Smart contract not deployed. Please set NEXT_PUBLIC_ALGORAND_APP_ID environment variable.")
+        requireBadgeAppId()
       }
 
       const appInfo = await algodClient.getApplicationByID(METACAMPUS_APP_ID).do()
@@ -286,6 +288,7 @@ export class AlgorandService {
 
   static async createMetaBadge(badge: MetaBadge, issuerAccount: algosdk.Account) {
     try {
+      requireBadgeAppId()
       const suggestedParams = await algodClient.getTransactionParams().do()
 
       const appCallTxn = algosdk.makeApplicationCallTxnFromObject({
