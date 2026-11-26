@@ -1,11 +1,27 @@
-╔══════════════════════════════════════════════════════════════╗
-║   AUTHENTICATION CONTRACT - COPY THESE EXACTLY               ║
-╚══════════════════════════════════════════════════════════════╝
+AUTHENTICATION (AUTH / ROLE) CONTRACT  ->  NEXT_PUBLIC_APP_ID
 
-APPROVAL PROGRAM (copy everything below this line):
+Two formats are below. Use ONE of them, not both.
+
+== A. COMPILED BYTECODE (base64) - paste these into Lora's Approval / Clear program fields ==
+Compiled from the TEAL v6 source in section B with algod /v2/teal/compile on TestNet.
+
+APPROVAL BYTECODE, compiled (base64):
+BiADAQACJgIHQ3JlYXRvcgRSb2xlMRgjEkAAfDEZIhJAAG4xGSQSQABlMRmBBBJAAFUxGYEFEkAARTYaAIAUYXNzaWduVW5pdmVyc2l0eVJvbGUSQAAVNhoAgAljaGVja1JvbGUSQAABACJDMQAoZBJEMRskEkQ2GgEpImYiQzEAKGQSRCJDMQAoZBJEIkMiQzEAKSNmIkMoMQBnIkM=
+
+CLEAR BYTECODE, compiled (base64):
+BoEBQw==
+
+== B. TEAL SOURCE, base64-encoded (NOT bytecode) ==
+These decode to plain TEAL text starting with "#pragma version 6".
+Do NOT paste them into a field that expects compiled bytecode: Lora reads the
+leading "#" as version byte 35 and fails with
+"program version 35 greater than max supported version ...".
+To get the TEAL text:  echo '<string>' | base64 -d > approval.teal
+
+APPROVAL PROGRAM, TEAL source (base64):
 I3ByYWdtYSB2ZXJzaW9uIDYKdHhuIEFwcGxpY2F0aW9uSUQKaW50IDAKPT0KYm56IG1haW5fbDE0CnR4biBPbkNvbXBsZXRpb24KaW50IE9wdEluCj09CmJueiBtYWluX2wxMwp0eG4gT25Db21wbGV0aW9uCmludCBDbG9zZU91dAo9PQpibnogbWFpbl9sMTIKdHhuIE9uQ29tcGxldGlvbgppbnQgVXBkYXRlQXBwbGljYXRpb24KPT0KYm56IG1haW5fbDExCnR4biBPbkNvbXBsZXRpb24KaW50IERlbGV0ZUFwcGxpY2F0aW9uCj09CmJueiBtYWluX2wxMAp0eG5hIEFwcGxpY2F0aW9uQXJncyAwCmJ5dGUgImFzc2lnblVuaXZlcnNpdHlSb2xlIgo9PQpibnogbWFpbl9sOQp0eG5hIEFwcGxpY2F0aW9uQXJncyAwCmJ5dGUgImNoZWNrUm9sZSIKPT0KYm56IG1haW5fbDgKZXJyCm1haW5fbDg6CmludCAxCnJldHVybgptYWluX2w5Ogp0eG4gU2VuZGVyCmJ5dGUgIkNyZWF0b3IiCmFwcF9nbG9iYWxfZ2V0Cj09CmFzc2VydAp0eG4gTnVtQXBwQXJncwppbnQgMgo9PQphc3NlcnQKdHhuYSBBcHBsaWNhdGlvbkFyZ3MgMQpieXRlICJSb2xlIgppbnQgMQphcHBfbG9jYWxfcHV0CmludCAxCnJldHVybgptYWluX2wxMDoKdHhuIFNlbmRlcgpieXRlICJDcmVhdG9yIgphcHBfZ2xvYmFsX2dldAo9PQphc3NlcnQKaW50IDEKcmV0dXJuCm1haW5fbDExOgp0eG4gU2VuZGVyCmJ5dGUgIkNyZWF0b3IiCmFwcF9nbG9iYWxfZ2V0Cj09CmFzc2VydAppbnQgMQpyZXR1cm4KbWFpbl9sMTI6CmludCAxCnJldHVybgptYWluX2wxMzoKdHhuIFNlbmRlcgpieXRlICJSb2xlIgppbnQgMAphcHBfbG9jYWxfcHV0CmludCAxCnJldHVybgptYWluX2wxNDoKYnl0ZSAiQ3JlYXRvciIKdHhuIFNlbmRlcgphcHBfZ2xvYmFsX3B1dAppbnQgMQpyZXR1cm4K
 
-CLEAR PROGRAM (copy everything below this line):
+CLEAR PROGRAM, TEAL source (base64):
 I3ByYWdtYSB2ZXJzaW9uIDYKaW50IDEKcmV0dXJuCg==
 
 STATE SCHEMA:

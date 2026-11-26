@@ -28,10 +28,23 @@ The wallet that creates the auth app becomes the super admin. The badge app's mi
 
 ## Step 1: Deploy the auth app
 
+**Recommended: `deploy.html`.**
+
 1. Run `npm run dev` and open `http://localhost:3000/deploy.html`, or open `public/deploy.html` from any static server.
 2. Connect Pera with the wallet set to **TestNet**. The page checks your balance and needs at least 0.2 ALGO.
 3. Click deploy and approve the single application-create transaction in Pera.
 4. Copy the **Application ID** the page prints, and note the deployer address it shows.
+
+**Alternative: Lora's transaction wizard.** Use this if `deploy.html` won't connect.
+
+1. Open [Lora on TestNet](https://lora.algokit.io/testnet), connect the wallet that will be super admin, open the Txn Wizard and add an **Application Call** with On Complete **Create**.
+2. Programs: paste the **compiled bytecode** from `docs/AUTH_CONTRACT_BASE64.txt` section A (`APPROVAL BYTECODE` and `CLEAR BYTECODE`). Section B in that file is base64-encoded **TEAL source**, not bytecode. Pasting section B into a program field fails with "program version 35 greater than max supported version", because Lora reads the leading `#` as a version byte. If your Lora version offers a TEAL upload that compiles for you, decode section B first and use the `.teal` files:
+   ```bash
+   echo '<APPROVAL PROGRAM line from section B>' | base64 -d > auth-approval.teal
+   echo '<CLEAR PROGRAM line from section B>'    | base64 -d > auth-clear.teal
+   ```
+3. Schema: **1 global byte slice, 0 global ints, 0 local byte slices, 1 local int**. No args.
+4. Sign, send and copy the new app ID. The sending address is the super admin.
 
 Set:
 
@@ -50,7 +63,7 @@ The badge contract is in `docs/metacampus-badge.arc32.json`. It uses TEAL v6 and
 2. Go to **App Lab** and create an app interface from `docs/metacampus-badge.arc32.json`, then choose to deploy a new app. Use a bare create call; the contract's create branch sets `contract_version = 2.0` and zeroes the counters.
 3. Approve the transaction in your wallet and copy the new app ID.
 
-**Option B, the Lora transaction wizard:** follow `docs/BADGE_CONTRACT_DEPLOYMENT.md`. It has the same programs and schema, entered by hand.
+**Option B, the Lora transaction wizard:** follow `docs/BADGE_CONTRACT_DEPLOYMENT.md`, or use section A (compiled bytecode) of `docs/BADGE_CONTRACT_BASE64.txt`, with a schema of 10 global byte slices, 10 global ints and 0 local. As with the auth app, section B is TEAL source and fails if pasted as a program.
 
 Set the badge ID:
 
@@ -60,19 +73,21 @@ NEXT_PUBLIC_BADGE_APP_ID=<badge app id>
 
 `NEXT_PUBLIC_ALGORAND_APP_ID` is an optional legacy alias for the badge app, read only when `NEXT_PUBLIC_BADGE_APP_ID` is unset. Empty values and `0` count as unset, and there is no default ID: a missing auth or badge ID fails with an error naming the variable. See `.env.example`.
 
-## Step 3: Register the issuer (opt-in and university role)
+## Step 3: Register the issuer (auth app, not the badge app)
 
 The badge app does not check the auth app, but the Badge Manager UI does. An issuer wallet needs `Role = 1` in the auth app's local state. Both steps are done in Lora. The university signup page is now a contact form with no wallet step, and `/super-admin` **cannot** assign the role to an issuer's address. Its on-chain approve path only runs for signups that carry a wallet address, and new signups never do, so walletless approvals there are recorded off-chain only.
 
-**3a. Issuer opts in to the auth app.** In [Lora on TestNet](https://lora.algokit.io/testnet), connect the **issuer** wallet. Open the Txn Wizard and add an Application Call with:
-- App ID: the auth app ID
+> Both 3a and 3b target the **auth app** (`NEXT_PUBLIC_APP_ID`). The badge app has no opt-in or `assignUniversityRole` handler. If Lora shows **"invalid ApplicationArgs index 0"**, you used the badge app ID; redo the call with the auth app ID.
+
+**3a. Issuer opts in (auth app).** In [Lora on TestNet](https://lora.algokit.io/testnet), connect the **issuer** wallet. Open the Txn Wizard and add an Application Call with:
+- App ID: the **auth** app ID (`NEXT_PUBLIC_APP_ID`), not the badge app ID
 - On Complete: **Opt In**
 - No args
 
 Sign and send. This sets the issuer's local `Role` to 0.
 
-**3b. Super admin assigns the university role.** Connect the **super-admin** wallet, the one that created the auth app. Add an Application Call with:
-- App ID: the auth app ID
+**3b. Super admin assigns the university role (auth app).** Connect the **super-admin** wallet, the one that created the auth app. Add an Application Call with:
+- App ID: the **auth** app ID (`NEXT_PUBLIC_APP_ID`), not the badge app ID
 - On Complete: **NoOp**
 - Arg 1: the string `assignUniversityRole`, which is `YXNzaWduVW5pdmVyc2l0eVJvbGU=` if Lora asks for base64
 - Arg 2: the issuer's 32-byte public key, not the 58-character address string, as base64. Get it with `node -e "const a=require('algosdk');console.log(Buffer.from(a.decodeAddress(process.argv[1]).publicKey).toString('base64'))" <ISSUER_ADDRESS>`, run from the repo after `npm install`.
@@ -93,7 +108,7 @@ NEXT_PUBLIC_INDEXER_SERVER=https://testnet-idx.algonode.cloud
 
 Do not reuse the LocalNet token or `localhost` URLs against TestNet. Then restart: `npm run dev`. The super-admin page, the university-admin page, and the blockchain debugger should all show the new IDs.
 
-## Step 5: Verify in Lora
+## Step 5: Verify in Lora (both apps)
 
 - `https://lora.algokit.io/testnet/application/<auth app id>`: should show **not deleted**, the creator should be your super-admin address, and local state should be 1 uint.
 - `https://lora.algokit.io/testnet/application/<badge app id>`: should show **not deleted**, the creator should be your issuer address, and global state should include `contract_version = "2.0"`, `total_badges = 0`, and `total_requests = 0`.
