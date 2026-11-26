@@ -26,7 +26,7 @@ I3ByYWdtYSB2ZXJzaW9uIDYKdHhuIEFwcGxpY2F0aW9uSUQKaW50IDAKPT0KYm56IG1haW5fbDEwCnR4
 
 **Clear Program (base64):**
 ```
-BoEBQw==I3ByYWdtYSB2ZXJzaW9uIDYKaW50IDEKcmV0dXJuCg==
+I3ByYWdtYSB2ZXJzaW9uIDYKaW50IDEKcmV0dXJuCg==
 ```
 
 ### Step 3: Set State Schema

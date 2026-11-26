@@ -72,6 +72,8 @@ See `RISK.md` and `SECURITY.md`. Phase 1–2 work on this demo includes locked s
 
 To run a local AVM that emulates TestNet for the five demo campuses, see `localnet/README.md`. Start AlgoKit LocalNet, copy `.env.localnet.example` to `.env.local`, then run `npm run localnet:deploy`. The app still defaults to public TestNet when those env vars are unset. Do not use `public/deploy.html` for LocalNet (it is hardcoded to TestNet).
 
+To deploy fresh **TestNet** auth and badge apps and set their IDs in env, see `docs/TESTNET_REDEPLOY.md`.
+
 ---
 
 ## Admin Google sign-in (local)

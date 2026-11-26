@@ -1,0 +1,88 @@
+# Redeploy the Badge Manager apps on TestNet
+
+This guide is for deploying fresh **auth** and **badge** apps on Algorand **TestNet** and pointing the Badge Manager at them. You sign every transaction yourself. Nothing in this guide puts a key, mnemonic, or app secret in git.
+
+## Why the old IDs show as deleted
+
+The IDs in the old hackathon README (`733353488` auth, `733353489` badge) were never metaCAMPUS deployments. On TestNet both were created **and** deleted in the same round, 48365984 (2025-02-03 17:10 UTC). The transaction that did it was a single group transaction from an unrelated contract, app `730396810`. Their creator, `BKTWEJDSZAIYPF5AIJDSNRBH7WFHVNSE2FH42TYRNI3FD76OXTDF3QKAOQ`, is that contract's application address. Neither ID exists on MainNet. Nothing in this repo references them anymore, so the fix is to deploy new apps and set their IDs in env. No code changes are needed.
+
+## Which app ID goes where
+
+| App | Env var(s) | Read by |
+|---|---|---|
+| Auth / role app | `NEXT_PUBLIC_APP_ID` | `lib/algorand-client.ts` (wallet context, super-admin, approve-university, update-transcript, server auth) |
+| Super admin | `NEXT_PUBLIC_SUPER_ADMIN_WALLET` = the address that **created** the auth app | `lib/auth-service.ts`, `lib/env-validation.ts` |
+| Badge app | `NEXT_PUBLIC_BADGE_APP_ID` | `lib/badge-service.ts` (university-admin and student pages) |
+| Badge app (same ID) | `NEXT_PUBLIC_ALGORAND_APP_ID` | `lib/algorand.ts` (`/api/blockchain/verify-badge`), `components/blockchain-debugger.tsx` |
+| Transcript app (optional) | `NEXT_PUBLIC_TRANSCRIPT_APP_ID` | `lib/transcript-service.ts`. Leave this unset unless you deploy a separate transcript app. |
+
+Put the values in `.env.local` for local runs, or in the Vercel project's env for hosted runs. **Never commit `.env.local`.** `NEXT_PUBLIC_*` values are compiled into the build, so restart `npm run dev`, or redeploy on Vercel, after you change them.
+
+## Prerequisites
+
+- A TestNet wallet you control. `public/deploy.html` connects with Pera Wallet set to TestNet. Lora also supports Pera, Defly, Lute, and a local KMD. The mC Wallet does not connect to Lora or `deploy.html`.
+- TestNet ALGO in that wallet. About **1 ALGO** covers both app creates and their minimum-balance increase. Get it from the [TestNet dispenser](https://bank.testnet.algorand.network/) or the [Lora TestNet fund page](https://lora.algokit.io/testnet/fund).
+- A clone of `demo-repository` on `master`, with `npm install` done.
+
+The wallet that creates the auth app becomes the super admin. The badge app's mint (`create_meta_badge`) is creator-only, so create the badge app from the wallet that will issue badges for the demo campus. For a one-campus demo, that can be the same wallet.
+
+## Step 1: Deploy the auth app
+
+1. Run `npm run dev` and open `http://localhost:3000/deploy.html`, or open `public/deploy.html` from any static server.
+2. Connect Pera with the wallet set to **TestNet**. The page checks your balance and needs at least 0.2 ALGO.
+3. Click deploy and approve the single application-create transaction in Pera.
+4. Copy the **Application ID** the page prints, and note the deployer address it shows.
+
+Set:
+
+```bash
+NEXT_PUBLIC_APP_ID=<auth app id>
+NEXT_PUBLIC_SUPER_ADMIN_WALLET=<deployer address>
+```
+
+## Step 2: Deploy the badge app
+
+The badge contract is in `docs/metacampus-badge.arc32.json`. It uses TEAL v6 and a schema of 10 global byte slices, 10 global ints, and 0 local.
+
+**Option A, Lora with the ARC-32 spec (easiest):**
+
+1. Open [Lora on TestNet](https://lora.algokit.io/testnet) and connect your issuer wallet.
+2. Go to **App Lab** and create an app interface from `docs/metacampus-badge.arc32.json`, then choose to deploy a new app. Use a bare create call; the contract's create branch sets `contract_version = 2.0` and zeroes the counters.
+3. Approve the transaction in your wallet and copy the new app ID.
+
+**Option B, the Lora transaction wizard:** follow `docs/BADGE_CONTRACT_DEPLOYMENT.md`. It has the same programs and schema, entered by hand.
+
+Set the badge ID in **both** variables:
+
+```bash
+NEXT_PUBLIC_BADGE_APP_ID=<badge app id>
+NEXT_PUBLIC_ALGORAND_APP_ID=<badge app id>
+```
+
+## Step 3: Point the app at TestNet
+
+If `.env.local` came from `.env.localnet.example`, switch these back to TestNet, or delete them, since the code defaults to TestNet:
+
+```bash
+NEXT_PUBLIC_NETWORK=testnet
+NEXT_PUBLIC_ALGORAND_NETWORK=testnet
+NEXT_PUBLIC_ALGOD_SERVER=https://testnet-api.algonode.cloud
+NEXT_PUBLIC_INDEXER_SERVER=https://testnet-idx.algonode.cloud
+```
+
+Do not reuse the LocalNet token or `localhost` URLs against TestNet. Then restart: `npm run dev`. The super-admin page, the university-admin page, and the blockchain debugger should all show the new IDs.
+
+## Step 4: Verify in Lora
+
+- `https://lora.algokit.io/testnet/application/<auth app id>`: should show **not deleted**, the creator should be your super-admin address, and local state should be 1 uint.
+- `https://lora.algokit.io/testnet/application/<badge app id>`: should show **not deleted**, the creator should be your issuer address, and global state should include `contract_version = "2.0"`, `total_badges = 0`, and `total_requests = 0`.
+
+Or check from a shell:
+
+```bash
+curl -s https://testnet-idx.algonode.cloud/v2/applications/<app id> | python3 -m json.tool | grep -E '"(deleted|creator|id)"'
+```
+
+## LocalNet instead of TestNet
+
+For a fully local chain funded by the LocalNet dispenser, with no faucet needed, use `npm run localnet:deploy` (see `localnet/README.md`). It deploys one auth app and one badge app per campus, and writes the IDs (never keys) to `localnet/.state.json`.
