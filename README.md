@@ -122,6 +122,38 @@ node auth-server.js
 
 **Always open admin pages at `http://localhost:3001`**, for example `http://localhost:3001/university-admin`, and sign in with an allowlisted Google account. Student pages (such as `/student`) and the mC Wallet QR callback use port 3000. The proxy on 3001 serves the admin login and forwards everything else to 3000. Under `npm run dev`, an admin page opened on 3000 redirects to 3001 on its own. Under `npm run start` (`next start`), that fallback is off, so set `AUTH_SERVER_URL=http://localhost:3001` in the root `.env.local`; without it, admin pages on 3000 redirect to `localhost:3000/auth/login`, which is a 404. To check the proxy without Google, run `node metacampus-auth/test-auth.js`.
 
+
+### Campuses, departments and courses (University Admin)
+
+Signed-in admins manage the academic structure at `/university-admin/academics` (the **Campuses & Courses** button on the dashboard, next to **Manage Students**). It has tabs for campuses, departments (per campus) and courses (per department), with add and edit dialogs. There is no delete yet.
+
+**Tables** (SQLite, `SQLITE_DB_PATH` or `data/metacampus.db`, foreign keys on):
+
+| Table | Columns | Unique |
+| --- | --- | --- |
+| `campuses` | `id`, `name`, `code`, `location`, `createdAt`, `updatedAt` | `code`, `name` (case-insensitive) |
+| `departments` | `id`, `campusId` → `campuses.id`, `name`, `code`, timestamps | `code` and `name` within a campus |
+| `courses` | `id`, `departmentId` → `departments.id`, `name`, `code`, `credits` (0–60, optional), `description`, timestamps | `code` within a department |
+
+**Migration.** `lib/academic-structure.ts` creates the tables with `CREATE TABLE IF NOT EXISTS` and records schema version 1 in `PRAGMA user_version`. It runs whenever the database is opened (`lib/sqlite-service.ts`, `lib/db-init.ts`), so an existing database gains the new tables on first use without touching `transcripts` or `university_signups`.
+
+**No delete for now.** Campuses, departments and courses can be listed, added and edited, but not deleted; `DELETE` returns `405`. To retire a record, edit it (for example, move a department to another campus). The foreign keys are `ON DELETE RESTRICT`, so a later delete feature can't orphan rows.
+
+**APIs** (all require the Google admin session, same as the other admin APIs; enforced in `middleware.ts`, the `metacampus-auth` proxy and each route):
+
+| Method | Path | Notes |
+| --- | --- | --- |
+| `GET`, `POST` | `/api/admin/campuses` | list / create |
+| `GET`, `PATCH`/`PUT` | `/api/admin/campuses/:id` | |
+| `GET`, `POST` | `/api/admin/departments` | `?campusId=` filter |
+| `GET`, `PATCH`/`PUT` | `/api/admin/departments/:id` | |
+| `GET`, `POST` | `/api/admin/courses` | `?departmentId=` filter |
+| `GET`, `PATCH`/`PUT` | `/api/admin/courses/:id` | |
+
+Status codes: `200` read/update, `201` create, `400` bad input or bad id, `401` no valid admin session, `404` unknown id (including a missing parent `campusId`/`departmentId`), `405` `DELETE` (not offered), `409` duplicate code/name. The data isn't scoped per institution yet, because admin sessions don't carry an institution; every allowlisted admin sees the same list.
+
+Test: `npm run build`, then `OLD_DB=/path/to/old.db node scripts/admin/e2e-academics.mjs` (OLD_DB is optional; the script copies it, never edits it, and checks the migration, the 401 guard, list/add/edit and the 405 on DELETE).
+
 ---
 
 ## mC Wallet student sign-in (local LAN testing)

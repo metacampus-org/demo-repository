@@ -176,6 +176,9 @@ async function run() {
       ['POST', '/api/blockchain/approve-badge'],
       ['POST', '/api/blockchain/mint-badge'],
       ['POST', '/api/curriculum/courses'],
+      ['GET', '/api/admin/campuses'],
+      ['POST', '/api/admin/departments'],
+      ['DELETE', '/api/admin/courses/1'],
     ]) {
       const res = await request(port, method, api, { 'x-wallet-address': 'A'.repeat(58) });
       assert.strictEqual(res.status, 401, `${method} ${api} must return 401 even with x-wallet-address`);

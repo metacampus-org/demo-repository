@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import path from 'path';
 import fs from 'fs';
 import { isValidEduEmail, EDU_EMAIL_ERROR } from './edu-email';
+import { ensureAcademicSchema, AcademicStructureRepo } from './academic-structure';
 
 // Type definitions
 export interface Course {
@@ -190,6 +191,16 @@ export class SQLiteService {
       CREATE INDEX IF NOT EXISTS idx_signups_status 
       ON university_signups(status)
     `);
+
+    // Campuses / departments / courses (idempotent, versioned via PRAGMA user_version)
+    ensureAcademicSchema(this.db);
+  }
+
+  /**
+   * Campus, department and course management (University Admin).
+   */
+  getAcademicRepo(): AcademicStructureRepo {
+    return new AcademicStructureRepo(this.db);
   }
 
   /**

@@ -21,7 +21,7 @@ import {
 } from "lucide-react"
 import { transcriptService, CourseRecord } from "@/lib/transcript-service"
 import { fileStorageService } from "@/lib/file-storage-service"
-import { useToast } from "@/components/ui/use-toast"
+import { useToast } from "@/hooks/use-toast"
 
 interface OnboardStudentForm {
   firstName: string

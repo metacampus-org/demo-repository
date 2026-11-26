@@ -1,6 +1,7 @@
 import Database from 'better-sqlite3';
 import path from 'path';
 import fs from 'fs';
+import { ensureAcademicSchema } from './academic-structure';
 
 /**
  * Initialize SQLite database with required tables and indexes
@@ -70,6 +71,9 @@ export function initializeDatabase(dbPath?: string): Database.Database {
     CREATE INDEX IF NOT EXISTS idx_signups_status 
     ON university_signups(status)
   `);
+
+  // Campuses / departments / courses (idempotent, versioned via PRAGMA user_version)
+  ensureAcademicSchema(db);
   
   console.log('Database initialized successfully at:', finalPath);
   

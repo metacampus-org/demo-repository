@@ -8,9 +8,9 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
-import { Shield, Users, Award, Clock, CheckCircle, XCircle, Search, ArrowLeft, Eye, Check, X, Hash } from "lucide-react"
+import { Shield, Users, Award, Clock, CheckCircle, XCircle, Search, ArrowLeft, Eye, Check, X, Hash, BookOpen } from "lucide-react"
 import { badgeService } from "@/lib/badge-service"
-import { useToast } from "@/components/ui/use-toast"
+import { useToast } from "@/hooks/use-toast"
 
 interface InstitutionStats {
   totalRequests: number
@@ -172,6 +172,12 @@ export default function AdminDashboard() {
                 <Button size="lg" className="bg-primary hover:bg-primary/90">
                   <Users className="mr-2 h-5 w-5" />
                   Manage Students
+                </Button>
+              </Link>
+              <Link href="/university-admin/academics">
+                <Button size="lg" variant="outline">
+                  <BookOpen className="mr-2 h-5 w-5" />
+                  Campuses &amp; Courses
                 </Button>
               </Link>
             </div>

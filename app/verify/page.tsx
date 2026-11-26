@@ -22,7 +22,7 @@ import {
   Award
 } from "lucide-react"
 import { TranscriptService, type TranscriptVerificationResult } from "@/lib/transcript-service"
-import { useToast } from "@/components/ui/use-toast"
+import { useToast } from "@/hooks/use-toast"
 
 export default function VerifyTranscriptPage() {
   const [studentHash, setStudentHash] = useState("")
