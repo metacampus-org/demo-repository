@@ -133,6 +133,21 @@ Students sign in to `/student` using the **mC Wallet** iOS app. The QR code embe
 - **LAN fallback in development:** When `MC_WALLET_CALLBACK_BASE_URL` is unset in `npm run dev`, the server automatically selects the machine's first non-internal LAN IPv4 address (skipping loopback, link-local `169.254.x.x`, and virtual/Docker bridge interfaces) with port `3001` (`AUTH_PORT`). In production (`next start`), `MC_WALLET_CALLBACK_BASE_URL` is **required** and never falls back to `localhost`.
 - **Network binding & Wi-Fi:** Both `npm run dev` (`next dev -H 0.0.0.0`) and `metacampus-auth/auth-server.js` (`0.0.0.0:3001`) listen on all interfaces so requests from your phone reach the proxy and app, while keeping `http://localhost:3001/auth/google/callback` working for Google OAuth. **Your iPhone and Mac must be on the same Wi-Fi network** (and allow incoming connections on port `3001` in macOS Firewall if enabled).
 
+
+---
+
+## University registration (CAPTCHA)
+
+The university sign-up page doesn't need a wallet. An applicant clicks **Connect with metaCAMPUS** and fills in the registration form. The form only accepts `.edu` email addresses, and both the browser and the server check this. The applicant also has to pass a Cloudflare Turnstile CAPTCHA, which the server verifies. Each request is saved as pending until a Google-signed-in admin reviews it on `/super-admin`.
+
+Turnstile uses two environment variables:
+
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Public site key the widget loads in the browser |
+| `TURNSTILE_SECRET_KEY` | Secret key the server uses to verify each token |
+
+For local development, `.env.localnet.example` already holds Cloudflare's public test keys. The secret there always passes, and the file also lists always-fail and interactive test keys. **Production needs real keys from your own Turnstile widget.** Set them in the deploy environment, not in git. If the always-pass test secret ships to production, every submission passes the CAPTCHA. If `TURNSTILE_SECRET_KEY` is unset, the sign-up endpoint returns an error instead of accepting requests.
 ---
 
 *metaCAMPUS — credentials on Algorand. Hashes show integrity; they are not a FERPA certification or legal opinion.*
