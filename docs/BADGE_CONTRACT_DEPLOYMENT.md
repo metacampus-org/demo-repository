@@ -15,7 +15,7 @@
 ### Step 1: Go to Lora Txn Wizard
 https://lora.algokit.io/testnet
 
-Click "Txn Wizard" → "Application Call" → Select "Create" for On Complete
+Click "Txn Wizard" and add an application **create** transaction (leave the App ID empty). Set On Complete to **NoOp**. Lora has no "Create" On Complete option; the empty App ID is what makes it a create.
 
 ### Step 2: Paste the compiled programs
 

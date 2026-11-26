@@ -37,7 +37,7 @@ The wallet that creates the auth app becomes the super admin. The badge app's mi
 
 **Alternative: Lora's transaction wizard.** Use this if `deploy.html` won't connect.
 
-1. Open [Lora on TestNet](https://lora.algokit.io/testnet), connect the wallet that will be super admin, open the Txn Wizard and add an **Application Call** with On Complete **Create**.
+1. Open [Lora on TestNet](https://lora.algokit.io/testnet), connect the wallet that will be super admin, open the Txn Wizard and add an application **create** transaction (no App ID yet). Set On Complete to **NoOp**. Lora has no "Create" On Complete option; leaving the App ID empty is what makes it a create. **Opt In** also works for the auth app, because its approval program checks `ApplicationID == 0` first; it just opts the creator in as well.
 2. Programs: paste the **compiled bytecode** from `docs/AUTH_CONTRACT_BASE64.txt` section A (`APPROVAL BYTECODE` and `CLEAR BYTECODE`). Section B in that file is base64-encoded **TEAL source**, not bytecode. Pasting section B into a program field fails with "program version 35 greater than max supported version", because Lora reads the leading `#` as a version byte. If your Lora version offers a TEAL upload that compiles for you, decode section B first and use the `.teal` files:
    ```bash
    echo '<APPROVAL PROGRAM line from section B>' | base64 -d > auth-approval.teal
