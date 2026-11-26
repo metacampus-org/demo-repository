@@ -152,7 +152,7 @@ Signed-in admins manage the academic structure at `/university-admin/academics` 
 
 Status codes: `200` read/update, `201` create, `400` bad input or bad id, `401` no valid admin session, `404` unknown id (including a missing parent `campusId`/`departmentId`), `405` `DELETE` (not offered), `409` duplicate code/name. The data isn't scoped per institution yet, because admin sessions don't carry an institution; every allowlisted admin sees the same list.
 
-Test: `npm run build`, then `OLD_DB=/path/to/old.db node scripts/admin/e2e-academics.mjs` (OLD_DB is optional; the script copies it, never edits it, and checks the migration, the 401 guard, list/add/edit and the 405 on DELETE).
+Test: `npm run build`, then `OLD_DB=/path/to/old.db node scripts/admin/e2e-academics.mjs`. To make an old-schema database from scratch (as at `eaad502a`, with two fake rows), run `node scripts/fixtures/build-old-db.mjs /tmp/old.db`; never commit a `.db` file. App-ID checks: `node scripts/check-app-ids.mjs`, and after a build with `NEXT_PUBLIC_APP_ID=987654321 NEXT_PUBLIC_BADGE_APP_ID=876543219`, `node scripts/check-app-ids.mjs --bundle` (OLD_DB is optional; the script copies it, never edits it, and checks the migration, the 401 guard, list/add/edit and the 405 on DELETE).
 
 ---
 
