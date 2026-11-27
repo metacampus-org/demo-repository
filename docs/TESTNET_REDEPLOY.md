@@ -133,6 +133,8 @@ The badge contract keeps everything in global state, and that runs out fast:
 - **Where it stands now:** with 4 requests on chain, the app uses 5 of 10 text slots (4 requests plus `contract_version`) and 6 of 10 number slots (4 timestamps plus `total_badges` and `total_requests`). About 4 more requests fill it, and fewer if approvals also land on chain. After that the contract refuses new writes.
 - **On-chain Approve doesn't work in this version.** The `create_meta_badge` state key is about 310 bytes, well over the 64-byte limit, so that call would fail even if it were signed and sent. That's why the Badge Requests Queue approves in the app only and labels the row "Not yet approved on chain".
 
+- **Known issue: no call-type check.** The approval program never reads `OnCompletion`, so an update or delete call that passes a method branch would be approved. Any account could then update or delete the app. This comes from reading the TEAL and hasn't been tested on chain. It's acceptable for a TestNet demo, and the redesign fixes it.
+
 **Next sprint (planned, not built):** the contract moves to box storage, with one box per request keyed by its hash. The issued badge becomes a per-student ARC-3 or ARC-19 asset, and bulky evidence stays off chain, stored only as a hash. That needs a new deploy and new app IDs, so this guide will be updated then.
 
 ## LocalNet instead of TestNet
