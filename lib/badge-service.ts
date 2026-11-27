@@ -325,7 +325,7 @@ export class BadgeService {
       await fileStorageService.saveBadge(badge)
 
       console.log("🏆 BADGE APPROVAL COMPLETED")
-      console.log("Badge Hash (ON-CHAIN):", badgeHash)
+      console.log("Badge Hash (local; not yet approved on chain):", badgeHash)
       console.log("Verification Hash:", verificationHash)
       console.log("Blockchain TX ID:", blockchainTxId)
       console.log("Student Hash:", request.studentHash)

@@ -73,16 +73,16 @@ export default function AdminDashboard() {
 
       const result = await badgeService.approveBadgeRequest(requestId, adminActor, queueEntry)
       
-      console.log("🏆 BADGE APPROVAL SUCCESS!")
-      console.log("🔐 Badge Hash (ON-CHAIN):", result.badgeHash)
-      console.log("🔒 Verification Hash:", result.verificationHash)
-      console.log("📡 BLOCKCHAIN TRANSACTION ID:", result.txId)
-      console.log("🌐 LORA EXPLORER LINK: https://lora.algokit.io/testnet/transaction/" + result.txId)
-      console.log("✅ Badge successfully created and stored on blockchain!")
+      // Approve builds the approve transactions but does not sign or send them,
+      // so the approval exists only in this app until it is approved on chain.
+      console.log("✅ Badge request approved in the app (not yet approved on chain)")
+      console.log("Badge Hash:", result.badgeHash)
+      console.log("Verification Hash:", result.verificationHash)
+      console.log("Unsigned transaction ID (not sent):", result.txId)
 
       toast({
-        title: "Badge Approved Successfully!",
-        description: `Badge hash: ${result.badgeHash.substring(0, 16)}... | TX ID: ${result.txId}`,
+        title: "Approved in the app",
+        description: `Not yet approved on chain: no transaction was signed or sent. Badge hash: ${result.badgeHash.substring(0, 16)}...`,
       })
       await loadBadgeRequests()
     } catch (error) {
