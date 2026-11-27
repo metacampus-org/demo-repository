@@ -1,35 +1,41 @@
-"use client"
+'use client';
 
-import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { RefreshCw, CheckCircle, AlertCircle, Database } from "lucide-react"
-import { CurriculumService } from "@/lib/curriculum-api"
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { RefreshCw, CheckCircle, AlertCircle, Database } from 'lucide-react';
+import { CurriculumService } from '@/lib/curriculum-api';
 
 interface SyncStatus {
-  isLoading: boolean
-  lastSync?: string
-  success?: boolean
-  error?: string
-  coursesUpdated?: number
-  objectivesUpdated?: number
-  enrollmentsUpdated?: number
+  isLoading: boolean;
+  lastSync?: string;
+  success?: boolean;
+  error?: string;
+  coursesUpdated?: number;
+  objectivesUpdated?: number;
+  enrollmentsUpdated?: number;
 }
 
 export function CurriculumSync() {
-  const [selectedCMS, setSelectedCMS] = useState<string>("")
-  const [syncStatus, setSyncStatus] = useState<SyncStatus>({ isLoading: false })
+  const [selectedCMS, setSelectedCMS] = useState<string>('');
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>({ isLoading: false });
 
   const handleSync = async () => {
-    if (!selectedCMS) return
+    if (!selectedCMS) return;
 
-    setSyncStatus({ isLoading: true })
+    setSyncStatus({ isLoading: true });
 
     try {
-      await CurriculumService.syncWithExternalCMS(selectedCMS as "curriqunet" | "koali" | "other")
+      await CurriculumService.syncWithExternalCMS(selectedCMS as 'curriqunet' | 'koali' | 'other');
 
       setSyncStatus({
         isLoading: false,
@@ -38,15 +44,15 @@ export function CurriculumSync() {
         coursesUpdated: 5,
         objectivesUpdated: 23,
         enrollmentsUpdated: 156,
-      })
+      });
     } catch (error) {
       setSyncStatus({
         isLoading: false,
         success: false,
-        error: error instanceof Error ? error.message : "Sync failed",
-      })
+        error: error instanceof Error ? error.message : 'Sync failed',
+      });
     }
-  }
+  };
 
   return (
     <Card className="border-border">
@@ -55,7 +61,9 @@ export function CurriculumSync() {
           <Database className="h-5 w-5" />
           External CMS Integration
         </CardTitle>
-        <CardDescription>Synchronize curriculum data with external curriculum management systems</CardDescription>
+        <CardDescription>
+          Synchronize curriculum data with external curriculum management systems
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="flex gap-4">
@@ -76,8 +84,8 @@ export function CurriculumSync() {
             disabled={!selectedCMS || syncStatus.isLoading}
             className="flex items-center gap-2"
           >
-            <RefreshCw className={`h-4 w-4 ${syncStatus.isLoading ? "animate-spin" : ""}`} />
-            {syncStatus.isLoading ? "Syncing..." : "Sync Now"}
+            <RefreshCw className={`h-4 w-4 ${syncStatus.isLoading ? 'animate-spin' : ''}`} />
+            {syncStatus.isLoading ? 'Syncing...' : 'Sync Now'}
           </Button>
         </div>
 
@@ -129,5 +137,5 @@ export function CurriculumSync() {
         </div>
       </CardContent>
     </Card>
-  )
+  );
 }
