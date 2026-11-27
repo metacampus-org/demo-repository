@@ -11,9 +11,11 @@ import { McWalletDownloadQr } from "@/components/mc-wallet-download-qr"
 
 type Phase = "starting" | "waiting" | "opened" | "verified" | "expired" | "error"
 
-type SessionInfo = { sid: string; pollToken: string; deepLink: string; callback: string; expiresAt: number; origin: string }
+type SessionInfo = { sid: string; pollToken: string; deepLink: string; callback: string; expiresAt: number; origin: string; startedAt: number }
 
 const POLL_MS = 2500
+/** After this long with no callback, say we're still waiting for the phone and show where it must POST. */
+export const MC_WALLET_STALL_MS = 20_000
 
 function formatRemaining(ms: number) {
   const total = Math.max(0, Math.ceil(ms / 1000))
@@ -72,6 +74,7 @@ export function McWalletSignInDialog() {
         callback: data.callback,
         expiresAt: data.expiresAt,
         origin: data.origin,
+        startedAt: Date.now(),
       })
       setPhase("waiting")
     } catch (e) {
@@ -175,6 +178,22 @@ export function McWalletSignInDialog() {
   }
 
   const remaining = session ? formatRemaining(session.expiresAt - now) : "5:00"
+  const stalled =
+    !!session && (phase === "waiting" || phase === "opened") && now - session.startedAt >= MC_WALLET_STALL_MS
+  const stallNotice = stalled && session ? (
+    <div
+      role="status"
+      className="mx-auto mt-4 max-w-xl rounded-lg border border-amber-300 bg-amber-50 p-3 text-left text-xs text-amber-900"
+      data-testid="mc-wallet-stalled"
+    >
+      <p className="font-semibold">Still waiting for the phone.</p>
+      <p className="mt-1">
+        No approval has reached this server yet. After you tap Approve, mC Wallet must be able to reach this callback URL
+        from the phone (same Wi-Fi, and nothing blocking the port):
+      </p>
+      <p className="mt-1 break-all font-mono" data-testid="mc-wallet-stalled-callback">{session.callback}</p>
+    </div>
+  ) : null
 
   return (
     <Dialog open={isMcWalletDialogOpen} onOpenChange={setMcWalletDialogOpen}>
@@ -258,6 +277,7 @@ export function McWalletSignInDialog() {
             </div>
           </div>
         )}
+        {stallNotice}
         </div>
 
         <div className="mt-2 shrink-0 border-t border-border pt-3 text-center text-xs text-muted-foreground">

@@ -137,6 +137,26 @@ export function resolveCallbackBaseUrl(): string {
   return `http://${lanIp}:${port}`
 }
 
+/** Where resolveCallbackBaseUrl() got its value, for dev diagnostics. */
+export function callbackBaseUrlSource(): "MC_WALLET_CALLBACK_BASE_URL" | "NEXT_PUBLIC_PORTAL_URL" | "LAN auto-detect" {
+  if (process.env.MC_WALLET_CALLBACK_BASE_URL?.trim()) return "MC_WALLET_CALLBACK_BASE_URL"
+  if (process.env.NEXT_PUBLIC_PORTAL_URL?.trim()) return "NEXT_PUBLIC_PORTAL_URL"
+  return "LAN auto-detect"
+}
+
+/**
+ * Dev-only diagnostics for QR sign-in (never logs in production, never logs
+ * signatures, keys, poll tokens or session tokens). Only the first 8 chars of a sid.
+ */
+export function mcWalletDevLog(message: string): void {
+  if (process.env.NODE_ENV === "production") return
+  console.log(`[mc-wallet] ${message}`)
+}
+
+export function shortSid(sid: unknown): string {
+  return typeof sid === "string" && sid ? `${sid.slice(0, 8)}…` : "(none)"
+}
+
 export function resolvePortalOrigin(_requestOrigin?: string): string {
   return resolveCallbackBaseUrl()
 }

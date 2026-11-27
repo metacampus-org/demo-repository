@@ -1,13 +1,16 @@
 import { NextRequest, NextResponse } from "next/server"
 import {
   assertSessionSecretConfigured,
+  callbackBaseUrlSource,
   consumeSession,
   createSignInSession,
   getSession,
   issueSessionToken,
+  mcWalletDevLog,
   pollTokenMatches,
   resolveCallbackBaseUrl,
   ServerMisconfiguredError,
+  shortSid,
 } from "@/lib/mc-wallet-auth"
 
 export const runtime = "nodejs"
@@ -19,6 +22,7 @@ export async function POST(_request: NextRequest) {
   try {
     const origin = resolveCallbackBaseUrl()
     const { session, deepLink, callback } = createSignInSession(origin)
+    mcWalletDevLog(`sign-in ${shortSid(session.sid)} started; QR callback URL: ${callback} (from ${callbackBaseUrlSource()})`)
     return NextResponse.json(
       {
         success: true,
