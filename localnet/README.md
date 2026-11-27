@@ -14,7 +14,7 @@ Default campuses: `uw-bothell`, `uw-seattle`, `bellevue-college`, `seattle-centr
 4. Deploy **one badge app per campus**, created by that campus’s issuer (the badge mint is creator-only).
 5. Mint **1–3 smoke-test badges** from courses with `badge.awarded: true`. The full course catalog stays off-chain; the committed badge app only has room for a few global keys.
 
-Do **not** use `public/deploy.html` for this exercise — it is hardcoded to public TestNet. Do **not** run `database/metacampus_db.sh` (it has `private_key` columns). Do **not** commit `localnet/.state.json`, private keys, mnemonics, or a private `localnet/seed/<slug>.json`.
+Do **not** use `public/deploy.html` for this exercise — it is hardcoded to public TestNet. Do **not** commit `localnet/.state.json`, private keys, mnemonics, or a private `localnet/seed/<slug>.json`.
 
 ## Prerequisites
 
@@ -118,7 +118,6 @@ Phone wallets are awkward on LocalNet; use the KMD accounts for this emulation. 
 - Global state holds only a few `badge_data` keys, so the catalog cannot be stored on-chain as written.
 - The auth program is TEAL v6 (the in-browser TestNet deployer in `public/deploy.html` uses equivalent logic at v8 — do not use it here).
 - `verify_badge` only checks that two arguments are present.
-- Do not use `database/metacampus_db.sh`.
 
 ## Reset
 

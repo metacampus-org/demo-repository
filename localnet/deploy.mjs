@@ -11,7 +11,6 @@
  *  - Never prints, logs, or writes mnemonics or private keys to
  *    localnet/.state.json. Keys stay in memory and are imported into the
  *    LocalNet KMD wallet when possible, then zeroed.
- *  - Does not use database/metacampus_db.sh.
  *
  * Artifacts:
  *  - Auth TEAL v6 from docs/AUTH_CONTRACT_BASE64.txt (source, compiled by algod)

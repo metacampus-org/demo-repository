@@ -84,3 +84,6 @@ localnet/seed/*
 .env
 metacampus-auth/.env
 metacampus-auth/.env*.local
+
+# Secret-scanner cache (ggshield)
+.cache_ggshield
