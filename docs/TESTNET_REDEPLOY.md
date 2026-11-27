@@ -119,6 +119,22 @@ Or check from a shell:
 curl -s https://testnet-idx.algonode.cloud/v2/applications/<app id> | python3 -m json.tool | grep -E '"(deleted|creator|id)"'
 ```
 
+
+## Badge app storage limit (current TestNet app)
+
+For this sprint the demo keeps the existing TestNet badge app [777395328](https://lora.algokit.io/testnet/application/777395328) as it is. There are no contract changes.
+
+The badge contract keeps everything in global state, and that runs out fast:
+
+- **Slots are fixed at creation.** The app was created with 10 text (byte slice) slots and 10 number (uint) slots. Those counts can't be changed later; more room means a new app.
+- **Each slot holds 128 bytes, key and value together.** A key can be at most 64 bytes.
+- **Each request uses one text slot and one number slot.** `badge_request` + hash is a 61-byte key with a 48-byte value, and `timestamp` + hash is a 57-byte key with an 8-byte number. That's about 174 bytes per request.
+- **Approvals use slots too.** `approve_badge_request` writes an `approved_at` + id number for each approval, and `create_meta_badge` would write a `badge_data` + id text slot.
+- **Where it stands now:** with 4 requests on chain, the app uses 5 of 10 text slots (4 requests plus `contract_version`) and 6 of 10 number slots (4 timestamps plus `total_badges` and `total_requests`). About 4 more requests fill it, and fewer if approvals also land on chain. After that the contract refuses new writes.
+- **On-chain Approve doesn't work in this version.** The `create_meta_badge` state key is about 310 bytes, well over the 64-byte limit, so that call would fail even if it were signed and sent. That's why the Badge Requests Queue approves in the app only and labels the row "Not yet approved on chain".
+
+**Next sprint (planned, not built):** the contract moves to box storage, with one box per request keyed by its hash. The issued badge becomes a per-student ARC-3 or ARC-19 asset, and bulky evidence stays off chain, stored only as a hash. That needs a new deploy and new app IDs, so this guide will be updated then.
+
 ## LocalNet instead of TestNet
 
 For a fully local chain funded by the LocalNet dispenser, with no faucet needed, use `npm run localnet:deploy` (see `localnet/README.md`). It deploys one auth app and one badge app per campus, and writes the IDs (never keys) to `localnet/.state.json`.

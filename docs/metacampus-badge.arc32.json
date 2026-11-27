@@ -45,7 +45,7 @@
         },
         "badge_data": {
           "type": "bytes",
-          "descr": "Key is badge_data concatenated with arg 1. create_meta_badge writes arg 1 as the value. That value is a metaBADGE course object: slo is the student learning outcome (string) and curriculum_id is a string. The call stays two raw args. This is not an ABI method and does not add a global state slot.",
+          "descr": "Key is badge_data concatenated with arg 1. create_meta_badge writes arg 1 as the value. That value is a metaBADGE course object: slo is the student learning outcome (string) and curriculum_id is a string. The call stays two raw args. This is not an ABI method, but each write uses one global byte slice. The current key exceeds the 64-byte key limit, so this call fails in this version.",
           "max_keys": 3
         },
         "approved": {

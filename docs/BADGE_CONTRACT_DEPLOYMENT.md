@@ -44,7 +44,7 @@ This is the TEAL v6 *source* program, base64-encoded, and it matches `source.cle
 
 Create is a NoOp application call with application id 0. There is no ABI. Arg 0 is the method name (`create_badge_request`, `approve_badge_request`, `create_meta_badge`, or `verify_badge`) and arg 1 is an id. `total_badges` and `total_requests` already use two global integers. `create_badge_request`, `create_meta_badge`, and `approve_badge_request` also `app_global_put` uint keys (`timestamp` concatenated with arg 1, and `approved_at` concatenated with arg 1), so the global integer budget is 10. The program does not use local state. The same schema is in `docs/metacampus-badge.arc32.json`. Do not commit an application id.
 
-A metaBADGE is a course object. `create_meta_badge` stores it as the `badge_data` value, the bytes written under the `badge_data` + id key. The object is `course`: `slo` is the student learning outcome (string) and `curriculum_id` is a string. The call stays two raw args, so this is not a new ABI method and it does not change the global schema (10 byte slices, 10 integers) or local schema (0 and 0).
+A metaBADGE is a course object. `create_meta_badge` stores it as the `badge_data` value, the bytes written under the `badge_data` + id key. The object is `course`: `slo` is the student learning outcome (string) and `curriculum_id` is a string. The call stays two raw args, so this is not a new ABI method and it does not change the global schema (10 byte slices, 10 integers) or local schema (0 and 0). It does use one of the 10 global byte slices per badge, and its key is currently over the 64-byte limit, so on-chain `create_meta_badge` fails in this version. See "Badge app storage limit" in `docs/TESTNET_REDEPLOY.md`.
 
 ### Step 4: Deploy
 
