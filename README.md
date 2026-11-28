@@ -89,7 +89,7 @@ This section will be expanded as Institutional SSO is rolled out with pilot inst
 
 ### Campuses, departments and courses (University Admin)
 
-Signed-in admins manage the academic structure at `/university-admin/academics` (the **Campuses & Courses** button on the dashboard, next to **Manage Students**). It has tabs for campuses, departments (per campus) and courses (per department), with add and edit dialogs. There is no delete yet.
+Signed-in admins manage the academic structure at `/university-admin/academics` (the **Campuses & Courses** button on the dashboard, next to **Manage Students**). It has tabs for campuses, departments (per campus) and courses (per department), with add and edit dialogs.
 
 **Tables** (SQLite, `SQLITE_DB_PATH` or `data/metacampus.db`, foreign keys on):
 
