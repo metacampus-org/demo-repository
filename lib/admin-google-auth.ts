@@ -64,15 +64,36 @@ export function decideAdminEmail(email: unknown): AllowDecision {
   return { allowed: true, email: normalized, isSuperAdmin: supers.size > 0 ? inSuper : inAdmin };
 }
 
-/** Only same-site paths: no scheme, host, backslash or control characters.
+/** Only same-site ASCII paths: no scheme, host, backslash, control characters,
+ *  or non-ASCII (which cannot go in a Location ByteString and would 500).
  *  Paths longer than MAX_RETURN_TO_LENGTH fall back to the default. */
 export function sanitizeReturnTo(raw: unknown, fallback = DEFAULT_RETURN_TO): string {
   if (typeof raw !== 'string') return fallback;
   const value = raw.trim();
   if (!value.startsWith('/') || value.startsWith('//')) return fallback;
   if (value.length > MAX_RETURN_TO_LENGTH) return fallback;
-  if (/[\u0000-\u001f\u007f\\]/.test(value)) return fallback;
+  if (/[^\x20-\x7e]/.test(value) || value.includes('\\')) return fallback;
   return value;
+}
+
+/** Keep Location as a ByteString without re-encoding already-escaped URLs
+ *  (encodeURI would turn %3A into %253A and break the Google redirect_uri).
+ *  Non-ASCII is percent-encoded once; anything still unsafe falls back.
+ *  Allows same-site relative paths and absolute http(s) URLs. */
+export function safeRedirectLocation(location: string, fallback = DEFAULT_RETURN_TO): string {
+  try {
+    let value = location;
+    if (/[^\x20-\x7e]/.test(value)) {
+      value = encodeURI(value);
+    }
+    if (/[^\x20-\x7e]/.test(value)) return fallback;
+    if (value.startsWith('/') && !value.startsWith('//')) return value;
+    const url = new URL(value);
+    if (url.protocol === 'https:' || url.protocol === 'http:') return value;
+    return fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 function allowedOrigins(): Set<string> {
@@ -165,9 +186,13 @@ export function clearCookie(res: NextResponse, name: string, path: string): void
   res.cookies.set(name, '', { ...cookieOptions(path, 0), expires: new Date(0) });
 }
 
-/** Relative-Location redirect: the app never echoes the Host header into a redirect. */
-export function redirectTo(location: string): NextResponse {
-  const res = new NextResponse(null, { status: 302, headers: { Location: location } });
+/** Relative-Location redirect: the app never echoes the Host header into a redirect.
+ *  Location is percent-encoded so non-ASCII cannot throw a ByteString error. */
+export function redirectTo(location: string, status = 302): NextResponse {
+  const res = new NextResponse(null, {
+    status,
+    headers: { Location: safeRedirectLocation(location) },
+  });
   res.headers.set('Cache-Control', 'no-store');
   return res;
 }

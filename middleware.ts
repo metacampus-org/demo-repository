@@ -155,7 +155,13 @@ export async function middleware(request: NextRequest) {
       pathname === '/auth/google' ||
       pathname === '/auth/unauthorized' ||
       pathname === '/logout') &&
-    useExpressAuthProxy()
+    useExpressAuthProxy() &&
+    // Next always handles POST logout itself, so proxy mode cannot loop
+    // (Express would otherwise proxy the POST back to Next).
+    !(
+      request.method.toUpperCase() === 'POST' &&
+      (pathname === '/auth/logout' || pathname === '/logout')
+    )
   ) {
     // Local development with the Express proxy only; otherwise app/auth handles these paths.
     return NextResponse.redirect(

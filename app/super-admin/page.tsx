@@ -54,9 +54,12 @@ export default function SuperAdminPage() {
     isSubmitting: false
   })
 
-  // Check Google admin authorization
+  // Check Google admin authorization. Only redirect when the session API
+  // says there is no session (401/403 or authenticated: false). A 429, 5xx,
+  // or network error must not bounce a valid session through /auth/login.
   useEffect(() => {
     if (adminSession.isLoading) return
+    if (adminSession.error === "unavailable") return
 
     if (!adminSession.authenticated) {
       window.location.assign("/auth/login?returnTo=/super-admin")
@@ -71,7 +74,7 @@ export default function SuperAdminPage() {
       })
       router.push("/")
     }
-  }, [adminSession.isLoading, adminSession.authenticated, adminSession.isSuperAdmin, router])
+  }, [adminSession.isLoading, adminSession.error, adminSession.authenticated, adminSession.isSuperAdmin, router])
 
   // Fetch signup requests
   const fetchSignups = async (status?: string) => {
@@ -422,6 +425,25 @@ export default function SuperAdminPage() {
         <div className="text-center">
           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto mb-4" />
           <p className="text-muted-foreground">Verifying super admin session...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (adminSession.error === "unavailable") {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="text-center space-y-3">
+          <p className="text-muted-foreground">
+            Couldn&apos;t verify your admin session. This may be temporary (for example a rate limit).
+          </p>
+          <button
+            type="button"
+            onClick={() => adminSession.refresh()}
+            className="text-sm underline text-primary"
+          >
+            Try again
+          </button>
         </div>
       </div>
     )

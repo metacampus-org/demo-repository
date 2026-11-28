@@ -321,23 +321,31 @@ function createAuthApp(overrides = {}) {
   const sessionSecret = (overrides.sessionSecret ?? env.AUTH_PROXY_SESSION_SECRET ?? '').trim();
   const sharedSecret = (overrides.sharedSecret ?? env.ADMIN_AUTH_SHARED_SECRET ?? '').trim();
 
-  if (isProd && (!sessionSecret || !sharedSecret)) {
+  const MIN_SECRET_LENGTH = 32;
+  if (sharedSecret && sharedSecret.length < MIN_SECRET_LENGTH) {
+    console.warn(
+      '[metacampus-auth] ADMIN_AUTH_SHARED_SECRET is shorter than 32 characters; ignoring it.'
+    );
+  }
+  const usableSharedSecret = sharedSecret.length >= MIN_SECRET_LENGTH ? sharedSecret : '';
+
+  if (isProd && (!sessionSecret || !usableSharedSecret)) {
     throw new Error(
-      'AUTH_PROXY_SESSION_SECRET and ADMIN_AUTH_SHARED_SECRET must be set in production'
+      'AUTH_PROXY_SESSION_SECRET and ADMIN_AUTH_SHARED_SECRET (32+ characters) must be set in production'
     );
   }
 
   const effectiveSessionSecret = sessionSecret || DEV_FALLBACK_SESSION_SECRET;
-  const effectiveSharedSecret = sharedSecret || DEV_FALLBACK_SHARED_SECRET;
+  const effectiveSharedSecret = usableSharedSecret || DEV_FALLBACK_SHARED_SECRET;
 
   if (!sessionSecret) {
     console.warn(
       '[metacampus-auth] AUTH_PROXY_SESSION_SECRET not set; using dev-only fallback secret.'
     );
   }
-  if (!sharedSecret) {
+  if (!usableSharedSecret) {
     console.warn(
-      '[metacampus-auth] ADMIN_AUTH_SHARED_SECRET not set; using dev-only fallback secret.'
+      '[metacampus-auth] ADMIN_AUTH_SHARED_SECRET not set or shorter than 32 characters; using dev-only fallback secret.'
     );
   }
 
@@ -534,17 +542,21 @@ function createAuthApp(overrides = {}) {
       if (req.session) {
         req.session.destroy(() => {
           clearAdminCookies(res);
-          res.redirect('/');
+          res.redirect(303, '/');
         });
       } else {
         clearAdminCookies(res);
-        res.redirect('/');
+        res.redirect(303, '/');
       }
     });
   }
 
   app.get('/logout', handleLogout);
   app.get('/auth/logout', handleLogout);
+  // Next handles POST /auth/logout itself; this clears Express's own session
+  // cookie (metacampus.sid) when the form is posted to the proxy origin.
+  app.post('/logout', handleLogout);
+  app.post('/auth/logout', handleLogout);
 
   // Strip spoofable admin headers on every request, enforce admin gate only on
   // admin pages & privileged admin APIs, and inject a short-lived signed header

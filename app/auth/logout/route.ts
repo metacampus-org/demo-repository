@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
   if (!isTrustedLogoutPost(request)) {
     return logoutRejectedPage();
   }
-  const res = redirectTo('/');
+  const res = redirectTo('/', 303);
   clearCookie(res, ADMIN_COOKIE_NAME, '/');
   return res;
 }
