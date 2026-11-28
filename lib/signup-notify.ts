@@ -13,8 +13,10 @@
  */
 
 const RESEND_URL = 'https://api.resend.com/emails';
-const SEND_TIMEOUT_MS = 8_000;
+// Kept well under Vercel Hobby's 10 s function limit (Turnstile check gets 3 s).
+const SEND_TIMEOUT_MS = 4_000;
 const MAX_FIELD_LENGTH = 500;
+export const MAX_VERIFICATION_DOCUMENTS = 10;
 const EMAIL_RE = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
 
 export interface SignupNotification {
@@ -66,7 +68,10 @@ export function buildSignupEmail(n: SignupNotification): {
   text: string;
   html: string;
 } {
-  const docs = (n.verificationDocuments || []).map(cleanField).filter(Boolean);
+  const docs = (n.verificationDocuments || [])
+    .slice(0, MAX_VERIFICATION_DOCUMENTS)
+    .map(cleanField)
+    .filter(Boolean);
   const rows: [string, string][] = [
     ['Institution', cleanField(n.institutionName)],
     ['Contact name', cleanField(n.contactName)],
@@ -103,6 +108,46 @@ export function buildSignupEmail(n: SignupNotification): {
   ].join('\n');
 
   return { subject, text, html };
+}
+
+// Read-only cooldown: one email per contact address per window, plus an
+// hourly cap per instance. In-memory, so best effort on serverless.
+const COOLDOWN_MS = 24 * 60 * 60_000;
+const HOURLY_CAP = 20;
+const recentByEmail = new Map<string, number>();
+let hourWindowStart = 0;
+let hourCount = 0;
+
+export type CooldownResult = 'ok' | 'duplicate' | 'capped';
+
+export function checkNotifyCooldown(contactEmail: string, now = Date.now()): CooldownResult {
+  for (const [key, t] of recentByEmail) {
+    if (now - t >= COOLDOWN_MS) recentByEmail.delete(key);
+  }
+  const last = recentByEmail.get(contactEmail.toLowerCase());
+  if (last !== undefined && now - last < COOLDOWN_MS) return 'duplicate';
+  if (now - hourWindowStart >= 60 * 60_000) {
+    hourWindowStart = now;
+    hourCount = 0;
+  }
+  if (hourCount >= HOURLY_CAP) return 'capped';
+  return 'ok';
+}
+
+export function recordNotifySent(contactEmail: string, now = Date.now()): void {
+  recentByEmail.set(contactEmail.toLowerCase(), now);
+  if (now - hourWindowStart >= 60 * 60_000) {
+    hourWindowStart = now;
+    hourCount = 0;
+  }
+  hourCount += 1;
+}
+
+/** Test helper. */
+export function resetNotifyCooldown(): void {
+  recentByEmail.clear();
+  hourWindowStart = 0;
+  hourCount = 0;
 }
 
 export async function sendSignupNotification(n: SignupNotification): Promise<NotifyResult> {

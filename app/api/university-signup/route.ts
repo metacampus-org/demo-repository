@@ -2,8 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSQLiteService } from '@/lib/sqlite-service';
 import { isValidEduEmail, EDU_EMAIL_ERROR } from '@/lib/edu-email';
 import { isDemoReadOnly } from '@/lib/demo-mode';
-import { clientKey, rateLimit } from '@/lib/rate-limit';
-import { sendSignupNotification } from '@/lib/signup-notify';
+import { rateLimit, trustedClientIp } from '@/lib/rate-limit';
+import {
+  MAX_VERIFICATION_DOCUMENTS,
+  checkNotifyCooldown,
+  recordNotifySent,
+  sendSignupNotification,
+} from '@/lib/signup-notify';
 
 const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
@@ -11,10 +16,11 @@ const TURNSTILE_VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/sit
 // In-memory, so best effort on serverless (each instance keeps its own count).
 const SIGNUP_LIMIT = 5;
 const SIGNUP_WINDOW_MS = 10 * 60_000;
+const TURNSTILE_TIMEOUT_MS = 3_000;
 
 export async function POST(request: NextRequest) {
   try {
-    const limit = rateLimit(`signup:${clientKey(request)}`, SIGNUP_LIMIT, SIGNUP_WINDOW_MS);
+    const limit = rateLimit(`signup:${trustedClientIp(request)}`, SIGNUP_LIMIT, SIGNUP_WINDOW_MS);
     if (!limit.allowed) {
       return NextResponse.json(
         { success: false, error: 'Too many sign-up attempts. Please try again later.' },
@@ -31,6 +37,12 @@ export async function POST(request: NextRequest) {
     } catch {
       return NextResponse.json(
         { success: false, error: 'Invalid JSON request body' },
+        { status: 400 }
+      );
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return NextResponse.json(
+        { success: false, error: 'Request body must be a JSON object' },
         { status: 400 }
       );
     }
@@ -129,6 +141,7 @@ export async function POST(request: NextRequest) {
           'Content-Type': 'application/x-www-form-urlencoded',
         },
         body: formParams.toString(),
+        signal: AbortSignal.timeout(TURNSTILE_TIMEOUT_MS),
       });
 
       const verifyData = (await verifyRes.json().catch(() => null)) as {
@@ -152,7 +165,7 @@ export async function POST(request: NextRequest) {
           {
             success: false,
             error: 'CAPTCHA verification failed. Please complete the challenge and try again.',
-            codes: verifyData['error-codes'] || [],
+            codes: verifyData?.['error-codes'] || [],
           },
           { status: 400 }
         );
@@ -181,9 +194,35 @@ export async function POST(request: NextRequest) {
         .map((d) => d.trim())
         .filter(Boolean);
     }
+    if (verificationDocuments.length > MAX_VERIFICATION_DOCUMENTS) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Too many verification documents (maximum ${MAX_VERIFICATION_DOCUMENTS}).`,
+        },
+        { status: 400 }
+      );
+    }
 
     // Read-only demo: send the notification email only, no disk write.
     if (isDemoReadOnly()) {
+      const receivedResponse = {
+        success: true,
+        requestId: null,
+        status: 'received',
+        message: 'Thank you. Your university sign-up was received and our team will be in touch.',
+      };
+      const cooldown = checkNotifyCooldown(contactEmail);
+      if (cooldown === 'duplicate') {
+        // Already emailed for this address recently: answer the same way, send nothing.
+        return NextResponse.json(receivedResponse);
+      }
+      if (cooldown === 'capped') {
+        return NextResponse.json(
+          { success: false, error: 'Too many sign-ups right now. Please try again later.' },
+          { status: 429, headers: { 'Retry-After': '3600' } }
+        );
+      }
       const notify = await sendSignupNotification({
         institutionName,
         contactName,
@@ -208,12 +247,8 @@ export async function POST(request: NextRequest) {
           { status: notify.status === 'not_configured' ? 503 : 502 }
         );
       }
-      return NextResponse.json({
-        success: true,
-        requestId: null,
-        status: 'received',
-        message: 'Thank you. Your university sign-up was received and our team will be in touch.',
-      });
+      recordNotifySent(contactEmail);
+      return NextResponse.json(receivedResponse);
     }
 
     const sqliteService = getSQLiteService();
@@ -282,6 +317,8 @@ export async function POST(request: NextRequest) {
     });
     if (notify.status === 'failed') {
       console.error('Signup notification failed:', notify.reason);
+    } else if (notify.status === 'not_configured') {
+      console.warn('Signup notification skipped: email is not configured');
     }
 
     return NextResponse.json({
