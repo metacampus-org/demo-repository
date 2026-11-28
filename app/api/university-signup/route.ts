@@ -5,8 +5,8 @@ import { isDemoReadOnly } from '@/lib/demo-mode';
 import { rateLimit, trustedClientIp } from '@/lib/rate-limit';
 import {
   MAX_VERIFICATION_DOCUMENTS,
-  checkNotifyCooldown,
-  recordNotifySent,
+  releaseNotifySlot,
+  reserveNotifySlot,
   sendSignupNotification,
 } from '@/lib/signup-notify';
 
@@ -212,7 +212,8 @@ export async function POST(request: NextRequest) {
         status: 'received',
         message: 'Thank you. Your university sign-up was received and our team will be in touch.',
       };
-      const cooldown = checkNotifyCooldown(contactEmail);
+      const reservedAt = Date.now();
+      const cooldown = reserveNotifySlot(contactEmail, reservedAt);
       if (cooldown === 'duplicate') {
         // Already emailed for this address recently: answer the same way, send nothing.
         return NextResponse.json(receivedResponse);
@@ -234,6 +235,7 @@ export async function POST(request: NextRequest) {
         stored: false,
       });
       if (notify.status !== 'sent') {
+        releaseNotifySlot(contactEmail, reservedAt);
         console.error(
           'Signup notification not sent (read-only):',
           notify.status,
@@ -247,7 +249,6 @@ export async function POST(request: NextRequest) {
           { status: notify.status === 'not_configured' ? 503 : 502 }
         );
       }
-      recordNotifySent(contactEmail);
       return NextResponse.json(receivedResponse);
     }
 

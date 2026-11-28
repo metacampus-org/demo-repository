@@ -120,27 +120,46 @@ let hourCount = 0;
 
 export type CooldownResult = 'ok' | 'duplicate' | 'capped';
 
-export function checkNotifyCooldown(contactEmail: string, now = Date.now()): CooldownResult {
+/** Cooldown key: lower-cased, with any +tag dropped from the local part. */
+export function cooldownKey(contactEmail: string): string {
+  const email = contactEmail.trim().toLowerCase();
+  const at = email.lastIndexOf('@');
+  if (at <= 0) return email;
+  return email.slice(0, at).replace(/\+.*$/, '') + email.slice(at);
+}
+
+function rollHourWindow(now: number): void {
+  if (now - hourWindowStart >= 60 * 60_000) {
+    hourWindowStart = now;
+    hourCount = 0;
+  }
+}
+
+/**
+ * Check and reserve in one synchronous step, before any await, so concurrent
+ * requests cannot all pass the check. On 'ok' the address and one hourly slot
+ * are held; call releaseNotifySlot() if the send then fails.
+ */
+export function reserveNotifySlot(contactEmail: string, now = Date.now()): CooldownResult {
   for (const [key, t] of recentByEmail) {
     if (now - t >= COOLDOWN_MS) recentByEmail.delete(key);
   }
-  const last = recentByEmail.get(contactEmail.toLowerCase());
+  const key = cooldownKey(contactEmail);
+  const last = recentByEmail.get(key);
   if (last !== undefined && now - last < COOLDOWN_MS) return 'duplicate';
-  if (now - hourWindowStart >= 60 * 60_000) {
-    hourWindowStart = now;
-    hourCount = 0;
-  }
+  rollHourWindow(now);
   if (hourCount >= HOURLY_CAP) return 'capped';
+  recentByEmail.set(key, now);
+  hourCount += 1;
   return 'ok';
 }
 
-export function recordNotifySent(contactEmail: string, now = Date.now()): void {
-  recentByEmail.set(contactEmail.toLowerCase(), now);
-  if (now - hourWindowStart >= 60 * 60_000) {
-    hourWindowStart = now;
-    hourCount = 0;
-  }
-  hourCount += 1;
+/** Undo a reservation after a failed send, so the person can retry. */
+export function releaseNotifySlot(contactEmail: string, reservedAt: number): void {
+  const key = cooldownKey(contactEmail);
+  if (recentByEmail.get(key) === reservedAt) recentByEmail.delete(key);
+  // Only give the slot back if the hourly window has not rolled since.
+  if (reservedAt >= hourWindowStart && hourCount > 0) hourCount -= 1;
 }
 
 /** Test helper. */
