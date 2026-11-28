@@ -53,17 +53,19 @@ function isPrivilegedAdminApiPath(pathname: string, method: string): boolean {
   return false
 }
 
+/**
+ * Sign-in is handled by the Next.js routes under /auth (app/auth), which work on Vercel.
+ * The Express proxy (metacampus-auth) is used only for local development, and only when
+ * AUTH_SERVER_URL is set explicitly. It is never used on Vercel.
+ */
+function useExpressAuthProxy(): boolean {
+  return Boolean(process.env.AUTH_SERVER_URL?.trim()) && !process.env.VERCEL
+}
+
 function buildAuthRedirectUrl(request: NextRequest, pathSuffix: string): URL {
-  const configured = process.env.AUTH_SERVER_URL?.trim().replace(/\/$/, '')
-  if (configured) {
+  if (useExpressAuthProxy()) {
+    const configured = process.env.AUTH_SERVER_URL!.trim().replace(/\/$/, '')
     return new URL(`${configured}${pathSuffix}`)
-  }
-  if (request.headers.get('x-forwarded-host')) {
-    return new URL(pathSuffix, request.url)
-  }
-  if (process.env.NODE_ENV !== 'production') {
-    const authPort = process.env.AUTH_PORT || '3001'
-    return new URL(`http://localhost:${authPort}${pathSuffix}`)
   }
   return new URL(pathSuffix, request.url)
 }
@@ -156,8 +158,10 @@ export async function middleware(request: NextRequest) {
       pathname === '/auth/google' ||
       pathname === '/auth/unauthorized' ||
       pathname === '/logout') &&
+    useExpressAuthProxy() &&
     !request.headers.get('x-forwarded-host')
   ) {
+    // Local development with the Express proxy only; otherwise app/auth handles these paths.
     return NextResponse.redirect(
       buildAuthRedirectUrl(request, `${pathname}${request.nextUrl.search}`)
     )

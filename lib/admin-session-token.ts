@@ -1,10 +1,18 @@
 /**
  * Edge- and Node-compatible verification of signed admin tokens/cookies
- * issued by metacampus-auth (Google OAuth + email allowlist).
+ * (Google OAuth + email allowlist). Two issuers share one payload shape:
+ *   - the Next.js routes under app/auth (AUTH_SESSION_SECRET, domain-separated HMAC), and
+ *   - the optional local Express proxy metacampus-auth (ADMIN_AUTH_SHARED_SECRET).
  *
  * Uses Web Crypto API (crypto.subtle) so it works in both Next.js Edge middleware
  * and Node.js API Route Handlers.
  */
+
+import {
+  ADMIN_SESSION_PURPOSE,
+  getAuthSessionSecret,
+  hasValidSignature,
+} from '@/lib/admin-session-sign'
 
 export const ADMIN_COOKIE_NAME = 'mc_admin_session'
 export const ADMIN_TOKEN_HEADER = 'x-metacampus-admin-token'
@@ -66,6 +74,13 @@ function parseAllowlist(raw: string | undefined): Set<string> {
   )
 }
 
+function hasAnyAllowlist(): boolean {
+  return (
+    parseAllowlist(process.env.ADMIN_EMAIL_ALLOWLIST).size > 0 ||
+    parseAllowlist(process.env.SUPER_ADMIN_EMAIL_ALLOWLIST).size > 0
+  )
+}
+
 /**
  * If Next.js env also configures ADMIN_EMAIL_ALLOWLIST / SUPER_ADMIN_EMAIL_ALLOWLIST,
  * enforce it here too. If neither is set in Next.js env, rely on the HMAC-signed
@@ -100,8 +115,9 @@ export async function verifyAdminTokenString(token: string): Promise<AdminSessio
       return { ok: false, reason: 'missing_token' }
     }
 
-    const secret = getAdminSharedSecret()
-    if (!secret) {
+    const nativeSecret = getAuthSessionSecret()
+    const legacySecret = getAdminSharedSecret()
+    if (!nativeSecret && !legacySecret) {
       return { ok: false, reason: 'server_secret_not_configured' }
     }
 
@@ -116,18 +132,12 @@ export async function verifyAdminTokenString(token: string): Promise<AdminSessio
       return { ok: false, reason: 'malformed_token' }
     }
 
-    const encoder = new TextEncoder()
-    const key = await crypto.subtle.importKey(
-      'raw',
-      encoder.encode(secret),
-      { name: 'HMAC', hash: 'SHA-256' },
-      false,
-      ['verify']
-    )
-
-    const sigBytes = base64UrlToBytes(sigB64)
-    const payloadBytes = encoder.encode(payloadB64)
-    const validSig = await crypto.subtle.verify('HMAC', key, sigBytes, payloadBytes)
+    const signedByNext =
+      nativeSecret !== null &&
+      (await hasValidSignature(payloadB64, sigB64, nativeSecret, ADMIN_SESSION_PURPOSE))
+    const validSig =
+      signedByNext ||
+      (legacySecret !== null && (await hasValidSignature(payloadB64, sigB64, legacySecret, '')))
     if (!validSig) {
       return { ok: false, reason: 'invalid_signature' }
     }
@@ -159,6 +169,12 @@ export async function verifyAdminTokenString(token: string): Promise<AdminSessio
       provider: 'google',
       iat: typeof data.iat === 'number' ? data.iat : nowSec,
       exp: data.exp,
+    }
+
+    // Sessions minted by the Next.js routes are always re-checked against the allowlists,
+    // and rejected when both are empty (the legacy proxy path keeps its old behaviour).
+    if (signedByNext && !hasAnyAllowlist()) {
+      return { ok: false, reason: 'allowlist_empty' }
     }
 
     const allowCheck = checkNextAllowlist(session)
