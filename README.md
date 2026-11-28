@@ -76,51 +76,15 @@ To deploy fresh **TestNet** auth and badge apps and set their IDs in env, see `d
 
 ---
 
-## Admin Google sign-in (local)
+## Admin sign-in and the path to Institutional SSO
 
-`/university-admin`, `/super-admin`, and the privileged admin APIs sit behind Google sign-in. A small proxy in `metacampus-auth/` handles the Google login on port 3001, checks the verified email against an allowlist, and forwards requests to the Next.js app on port 3000 with a signed admin session. If the allowlist is empty, every admin login is denied.
+The admin areas of this demo (University Admin and Super Admin) are open only to signed-in, approved administrators. Today the demo uses a Google sign-in limited to approved accounts. That is a stopgap for the pilot, not the long-term design.
 
-**Google Cloud setup.** Create an OAuth 2.0 client of type *Web application* and add this authorized redirect URI:
+The direction is **Institutional SSO**: administrators sign in with their own university's identity provider, so access follows the institution's own accounts, roles and offboarding. The **mC Badge Manager App** is the surface where that authentication will live. It is the one official place where institutions sign in, manage their campuses and courses, and review and issue metaBADGES.
 
-```
-http://localhost:3001/auth/google/callback
-```
+Issuer authority stays on chain. Only institutions registered by metaCAMPUS on the official metaCAMPUS apps can issue metaBADGES, whichever web front end is used. Badges issued anywhere else are not metaCAMPUS credentials.
 
-**Environment variables.** Copy `metacampus-auth/.env.example` to `metacampus-auth/.env` and fill in values locally. The proxy also reads the root `.env.local`, so you can keep everything there instead. Both files are gitignored; never commit real values. The proxy reads files in this order: `metacampus-auth/.env`, then `metacampus-auth/.env.local`, then the root `.env.local`, then the root `.env`. A variable already set in your shell beats every file, and otherwise the first non-empty value found wins. A blank value such as `GOOGLE_CLIENT_ID=`, `GOOGLE_CLIENT_ID=""` or `GOOGLE_CLIENT_ID=''` (for example, left over from `.env.example`) counts as unset, so it never blocks a real value in a later file and never overwrites one from an earlier file.
-
-| Variable | Purpose |
-| --- | --- |
-| `GOOGLE_CLIENT_ID` | OAuth client ID |
-| `GOOGLE_CLIENT_SECRET` | OAuth client secret |
-| `GOOGLE_CALLBACK_URL` | `http://localhost:3001/auth/google/callback` |
-| `ADMIN_EMAIL_ALLOWLIST` | Comma-separated Google emails allowed into admin pages and APIs |
-| `SUPER_ADMIN_EMAIL_ALLOWLIST` | Optional subset allowed into `/super-admin` |
-| `AUTH_PROXY_SESSION_SECRET` | Session secret for the proxy (random, 32+ characters) |
-| `ADMIN_AUTH_SHARED_SECRET` | Shared signing secret; must be the same value in `metacampus-auth/.env` and the root `.env.local` |
-| `AUTH_PORT` | Proxy port (default `3001`) |
-| `NEXT_APP_URL` | Upstream Next.js URL (default `http://localhost:3000`) |
-| `AUTH_SERVER_URL` | Root `.env.local`: where the app sends admin logins (default `http://localhost:3001`) |
-| `ADMIN_SESSION_TTL_SEC` | Optional session lifetime in seconds (default `86400`) |
-| `AUTH_COOKIE_SECURE` | Optional; `true` behind HTTPS, `false` on localhost |
-
-In development the proxy falls back to built-in dev-only secrets when `AUTH_PROXY_SESSION_SECRET` or `ADMIN_AUTH_SHARED_SECRET` is unset; in production it refuses to start without them.
-
-**Run it (two terminals).**
-
-```bash
-# Terminal 1: Next.js app on http://localhost:3000
-npm install
-npm run dev
-```
-
-```bash
-# Terminal 2: auth proxy on http://localhost:3001
-cd metacampus-auth
-npm install
-node auth-server.js
-```
-
-**Always open admin pages at `http://localhost:3001`**, for example `http://localhost:3001/university-admin`, and sign in with an allowlisted Google account. Student pages (such as `/student`) and the mC Wallet QR callback use port 3000. The proxy on 3001 serves the admin login and forwards everything else to 3000. Under `npm run dev`, an admin page opened on 3000 redirects to 3001 on its own. Under `npm run start` (`next start`), that fallback is off, so set `AUTH_SERVER_URL=http://localhost:3001` in the root `.env.local`; without it, admin pages on 3000 redirect to `localhost:3000/auth/login`, which is a 404. To check the proxy without Google, run `node metacampus-auth/test-auth.js`.
+This section will be expanded as Institutional SSO is rolled out with pilot institutions.
 
 
 ### Campuses, departments and courses (University Admin)
@@ -177,21 +141,6 @@ Students sign in to `/student` using the **mC Wallet** iOS app. The QR code embe
 - **LAN fallback in development:** When `MC_WALLET_CALLBACK_BASE_URL` is unset in `npm run dev`, the server automatically selects the machine's first non-internal LAN IPv4 address (skipping loopback, link-local `169.254.x.x`, and virtual/Docker bridge interfaces) with port `3000` (`PORT`, if set). In production (`next start`), `MC_WALLET_CALLBACK_BASE_URL` is **required** and never falls back to `localhost`.
 - **Network binding & Wi-Fi:** `npm run dev` (`next dev -H 0.0.0.0`) listens on all interfaces so the phone can reach the student callback on port `3000`. The admin Google proxy (`metacampus-auth/auth-server.js`) still listens on `0.0.0.0:3001` and keeps `http://localhost:3001/auth/google/callback` for Google OAuth. **Your iPhone and Mac must be on the same Wi-Fi network.** If macOS shows an incoming-connections prompt for `node`, allow it so the phone can reach port `3000`. A Mac with a VPN or several network adapters should set `MC_WALLET_CALLBACK_BASE_URL` explicitly to its Wi-Fi IP (for example `http://192.0.2.10:3000`) rather than relying on the automatic fallback.
 
-
 ---
 
-## University registration (CAPTCHA)
-
-The university sign-up page doesn't need a wallet. An applicant clicks **Connect with metaCAMPUS** and fills in the registration form. The form only accepts `.edu` email addresses, and both the browser and the server check this. The applicant also has to pass a Cloudflare Turnstile CAPTCHA, which the server verifies. Each request is saved as pending until a Google-signed-in admin reviews it on `/super-admin`.
-
-Turnstile uses two environment variables:
-
-| Variable | Purpose |
-| --- | --- |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Public site key the widget loads in the browser |
-| `TURNSTILE_SECRET_KEY` | Secret key the server uses to verify each token |
-
-For local development, `.env.localnet.example` already holds Cloudflare's public test keys. The secret there always passes, and the file also lists always-fail and interactive test keys. **Production needs real keys from your own Turnstile widget.** Set them in the deploy environment, not in git. If the always-pass test secret ships to production, every submission passes the CAPTCHA. If `TURNSTILE_SECRET_KEY` is unset, the sign-up endpoint returns an error instead of accepting requests.
----
-
-*metaCAMPUS — credentials on Algorand. Hashes show integrity; they are not a FERPA certification or legal opinion.*
+metaCAMPUS - decentralized transcripting on the Algorand blockchain. Hashes show integrity; they are not a FERPA certification or legal opinion.
