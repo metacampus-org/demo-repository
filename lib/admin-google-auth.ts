@@ -20,6 +20,8 @@ export const OAUTH_STATE_PATH = '/auth/google';
 export const OAUTH_STATE_TTL_SEC = 600;
 export const CALLBACK_PATH = '/auth/google/callback';
 export const DEFAULT_RETURN_TO = '/university-admin';
+/** Long returnTo values overflow the signed state cookie and fail the callback. */
+export const MAX_RETURN_TO_LENGTH = 512;
 
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -62,13 +64,49 @@ export function decideAdminEmail(email: unknown): AllowDecision {
   return { allowed: true, email: normalized, isSuperAdmin: supers.size > 0 ? inSuper : inAdmin };
 }
 
-/** Only same-site paths: no scheme, host, backslash or control characters. */
+/** Only same-site paths: no scheme, host, backslash or control characters.
+ *  Paths longer than MAX_RETURN_TO_LENGTH fall back to the default. */
 export function sanitizeReturnTo(raw: unknown, fallback = DEFAULT_RETURN_TO): string {
   if (typeof raw !== 'string') return fallback;
   const value = raw.trim();
   if (!value.startsWith('/') || value.startsWith('//')) return fallback;
+  if (value.length > MAX_RETURN_TO_LENGTH) return fallback;
   if (/[\u0000-\u001f\u007f\\]/.test(value)) return fallback;
   return value;
+}
+
+function allowedOrigins(): Set<string> {
+  const allowed = new Set<string>();
+  for (const item of (process.env.AUTH_ALLOWED_ORIGINS || '').split(',')) {
+    try {
+      if (item.trim()) allowed.add(new URL(item.trim()).origin);
+    } catch {
+      // ignore malformed entries
+    }
+  }
+  return allowed;
+}
+
+/** True for a same-origin logout POST: Sec-Fetch-Site is same-origin, or Origin
+ *  matches this request's origin or an entry in AUTH_ALLOWED_ORIGINS. A present
+ *  Origin or Sec-Fetch-Site that fails the check is a rejection. */
+export function isTrustedLogoutPost(request: NextRequest): boolean {
+  const originHeader = request.headers.get('origin');
+  const fetchSite = (request.headers.get('sec-fetch-site') || '').toLowerCase();
+
+  if (fetchSite && fetchSite !== 'same-origin') return false;
+
+  if (originHeader) {
+    try {
+      const origin = new URL(originHeader).origin;
+      const ok = origin === request.nextUrl.origin || allowedOrigins().has(origin);
+      if (!ok) return false;
+    } catch {
+      return false;
+    }
+  }
+
+  return Boolean(originHeader) || fetchSite === 'same-origin';
 }
 
 /**

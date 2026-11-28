@@ -15,8 +15,8 @@
  *
  * OLD_DB is optional; without it an eaad502a-era database with one transcript
  * and one signup row is generated. The OLD_DB file itself is never modified.
- * Uses a random ADMIN_AUTH_SHARED_SECRET and signs admin tokens the same way
- * metacampus-auth does (metacampus-auth/lib/auth-helpers.js signAdminToken).
+ * Uses a random AUTH_SESSION_SECRET and signs admin tokens the same way
+ * the Next.js admin routes do (HMAC-SHA256 over `mc-admin-session-v1.${payload}`).
  */
 import { spawn } from "node:child_process"
 import { createHash, createHmac, randomBytes } from "node:crypto"
@@ -93,8 +93,8 @@ async function startServer() {
       ...process.env,
       NODE_ENV: "production",
       SQLITE_DB_PATH: dbCopy,
-      ADMIN_AUTH_SHARED_SECRET: SECRET,
-      ADMIN_EMAIL_ALLOWLIST: "",
+      AUTH_SESSION_SECRET: SECRET,
+      ADMIN_EMAIL_ALLOWLIST: "admin@example.edu",
       SUPER_ADMIN_EMAIL_ALLOWLIST: "",
     },
     stdio: ["ignore", "pipe", "pipe"],
@@ -131,7 +131,7 @@ function sign(claims = {}, secret = SECRET) {
       iat: now, exp: now + 300, ...claims,
     })
   ).toString("base64url")
-  return `${payload}.${createHmac("sha256", secret).update(payload).digest("base64url")}`
+  return `${payload}.${createHmac("sha256", secret).update(`mc-admin-session-v1.${payload}`).digest("base64url")}`
 }
 const TOKEN = sign()
 

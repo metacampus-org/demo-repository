@@ -165,13 +165,15 @@ export function Header() {
               <Badge variant="default" className="hidden lg:inline-flex">
                 {adminSession.email}
               </Badge>
-              <a
-                href="/auth/logout"
-                className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Admin Sign Out</span>
-              </a>
+              <form action="/auth/logout" method="post">
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Admin Sign Out</span>
+                </button>
+              </form>
             </div>
           )}
           <WalletButton />

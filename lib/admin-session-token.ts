@@ -2,7 +2,8 @@
  * Edge- and Node-compatible verification of signed admin tokens/cookies
  * (Google OAuth + email allowlist). Two issuers share one payload shape:
  *   - the Next.js routes under app/auth (AUTH_SESSION_SECRET, domain-separated HMAC), and
- *   - the optional local Express proxy metacampus-auth (ADMIN_AUTH_SHARED_SECRET).
+ *   - the optional local Express proxy metacampus-auth (ADMIN_AUTH_SHARED_SECRET),
+ *     accepted only when AUTH_SERVER_URL is set and VERCEL is unset.
  *
  * Uses Web Crypto API (crypto.subtle) so it works in both Next.js Edge middleware
  * and Node.js API Route Handlers.
@@ -10,15 +11,13 @@
 
 import {
   ADMIN_SESSION_PURPOSE,
+  MIN_SECRET_LENGTH,
   getAuthSessionSecret,
   hasValidSignature,
 } from '@/lib/admin-session-sign'
 
 export const ADMIN_COOKIE_NAME = 'mc_admin_session'
 export const ADMIN_TOKEN_HEADER = 'x-metacampus-admin-token'
-
-const DEV_FALLBACK_SHARED_SECRET = 'dev-only-insecure-admin-shared-secret-change-me'
-let warnedMissingSecret = false
 
 export interface AdminSessionPayload {
   sub: string
@@ -47,21 +46,19 @@ function base64UrlToBytes(input: string): Uint8Array<ArrayBuffer> {
   return bytes
 }
 
+/** The Express proxy is used only for local development, and only when
+ *  AUTH_SERVER_URL is set explicitly. It is never used on Vercel. */
+export function useExpressAuthProxy(): boolean {
+  return Boolean(process.env.AUTH_SERVER_URL?.trim()) && !process.env.VERCEL
+}
+
+/** Legacy HMAC secret from metacampus-auth. Returned only on the Express proxy
+ *  path, and only when the secret is at least 32 characters. Otherwise null
+ *  (fail closed). There is no fallback secret. */
 export function getAdminSharedSecret(): string | null {
+  if (!useExpressAuthProxy()) return null
   const secret = process.env.ADMIN_AUTH_SHARED_SECRET?.trim()
-  if (secret) return secret
-
-  if (process.env.NODE_ENV === 'production') {
-    return null
-  }
-
-  if (!warnedMissingSecret) {
-    warnedMissingSecret = true
-    console.warn(
-      '[admin-auth] ADMIN_AUTH_SHARED_SECRET not set; using dev-only fallback secret.'
-    )
-  }
-  return DEV_FALLBACK_SHARED_SECRET
+  return secret && secret.length >= MIN_SECRET_LENGTH ? secret : null
 }
 
 function parseAllowlist(raw: string | undefined): Set<string> {

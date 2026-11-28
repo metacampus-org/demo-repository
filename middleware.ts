@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { rateLimit, clientKey } from '@/lib/rate-limit'
-import { verifyAdminFromRequestParts } from '@/lib/admin-session-token'
+import { useExpressAuthProxy, verifyAdminFromRequestParts } from '@/lib/admin-session-token'
+import { sanitizeReturnTo } from '@/lib/admin-google-auth'
 import { DEMO_READ_ONLY_MESSAGE, isBlockedInReadOnly, isDemoReadOnly } from '@/lib/demo-mode'
 
 function isAdminPagePath(pathname: string): boolean {
@@ -58,10 +59,6 @@ function isPrivilegedAdminApiPath(pathname: string, method: string): boolean {
  * The Express proxy (metacampus-auth) is used only for local development, and only when
  * AUTH_SERVER_URL is set explicitly. It is never used on Vercel.
  */
-function useExpressAuthProxy(): boolean {
-  return Boolean(process.env.AUTH_SERVER_URL?.trim()) && !process.env.VERCEL
-}
-
 function buildAuthRedirectUrl(request: NextRequest, pathSuffix: string): URL {
   if (useExpressAuthProxy()) {
     const configured = process.env.AUTH_SERVER_URL!.trim().replace(/\/$/, '')
@@ -158,8 +155,7 @@ export async function middleware(request: NextRequest) {
       pathname === '/auth/google' ||
       pathname === '/auth/unauthorized' ||
       pathname === '/logout') &&
-    useExpressAuthProxy() &&
-    !request.headers.get('x-forwarded-host')
+    useExpressAuthProxy()
   ) {
     // Local development with the Express proxy only; otherwise app/auth handles these paths.
     return NextResponse.redirect(
@@ -171,7 +167,7 @@ export async function middleware(request: NextRequest) {
       (name) => request.cookies.get(name)?.value
     )
     if (!adminAuth.ok) {
-      const returnTo = `${pathname}${request.nextUrl.search}`
+      const returnTo = sanitizeReturnTo(`${pathname}${request.nextUrl.search}`)
       const loginUrl = buildAuthRedirectUrl(
         request,
         `/auth/login?returnTo=${encodeURIComponent(returnTo)}`

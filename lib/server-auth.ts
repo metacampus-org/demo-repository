@@ -4,7 +4,7 @@
  * Design principles:
  * - Never trust raw client-supplied wallet headers (`x-wallet-address`) or body wallet fields as proof of admin identity.
  * - Admin routes authenticate via signed Google OAuth tokens/cookies issued by metacampus-auth
- *   (`x-metacampus-admin-token` or `mc_admin_session`, HMAC-SHA256 with ADMIN_AUTH_SHARED_SECRET).
+ *   (`x-metacampus-admin-token` or `mc_admin_session`, HMAC-SHA256 with AUTH_SESSION_SECRET).
  * - Wallet-based helpers accept only cryptographically signed Bearer session tokens from /api/auth/challenge.
  */
 

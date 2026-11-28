@@ -26,9 +26,11 @@ const open = [
   ['POST', '/api/blockchain/verify-badge'],
   ['POST', '/api/curriculum/validate/completion'],
   ['POST', '/api/university-signup'],
-  // Google admin sign-in is GET-only and lives outside /api, so it needs no exemption.
+  // Google admin sign-in lives outside /api, so it needs no exemption.
+  // GET /auth/logout is the confirm page; POST /auth/logout is the real sign-out.
   ['GET', '/auth/unauthorized'],
   ['GET', '/auth/logout'],
+  ['POST', '/auth/logout'],
 ];
 
 let fail = 0;
