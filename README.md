@@ -101,7 +101,7 @@ Signed-in admins manage the academic structure at `/university-admin/academics` 
 
 **Migration.** `lib/academic-structure.ts` creates the tables with `CREATE TABLE IF NOT EXISTS` and records schema version 1 in `PRAGMA user_version`. It runs whenever the database is opened (`lib/sqlite-service.ts`, `lib/db-init.ts`), so an existing database gains the new tables on first use without touching `transcripts` or `university_signups`.
 
-**No delete for now.** Campuses, departments and courses can be listed, added and edited, but not deleted; `DELETE` returns `405`. To retire a record, edit it (for example, move a department to another campus). The foreign keys are `ON DELETE RESTRICT`, so a later delete feature can't orphan rows.
+**No delete.** Campuses, departments and courses can be listed, added and edited, but never deleted; `DELETE` returns `405`. Courses come from the institution's curriculum system of record, so at most they will be archivable. The foreign keys are `ON DELETE RESTRICT`.
 
 **APIs** (all require a signed-in admin session, same as the other admin APIs):
 
