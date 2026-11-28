@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import { defaultSqlitePath } from './sqlite-path';
 import crypto from 'crypto';
 import path from 'path';
 import fs from 'fs';
@@ -48,7 +49,7 @@ export class SQLiteService {
   private dbPath: string;
 
   constructor(dbPath?: string) {
-    this.dbPath = dbPath || process.env.SQLITE_DB_PATH || path.join(process.cwd(), 'data', 'metacampus.db');
+    this.dbPath = dbPath || defaultSqlitePath();
     this.initializeDatabase();
   }
 

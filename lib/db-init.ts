@@ -2,13 +2,14 @@ import Database from 'better-sqlite3';
 import path from 'path';
 import fs from 'fs';
 import { ensureAcademicSchema } from './academic-structure';
+import { defaultSqlitePath } from './sqlite-path';
 
 /**
  * Initialize SQLite database with required tables and indexes
  */
 export function initializeDatabase(dbPath?: string): Database.Database {
-  // Use provided path or default to data/metacampus.db
-  const finalPath = dbPath || path.join(process.cwd(), 'data', 'metacampus.db');
+  // Use provided path or default (data/metacampus.db, or the temp folder in DEMO_READ_ONLY)
+  const finalPath = dbPath || defaultSqlitePath();
   
   // Ensure data directory exists
   const dir = path.dirname(finalPath);
@@ -174,7 +175,7 @@ export function testDatabase(db: Database.Database): void {
 
 // Run initialization and tests if executed directly
 if (require.main === module) {
-  const dbPath = process.env.SQLITE_DB_PATH || path.join(process.cwd(), 'data', 'metacampus.db');
+  const dbPath = defaultSqlitePath();
   const db = initializeDatabase(dbPath);
   testDatabase(db);
   db.close();

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { rateLimit, clientKey } from '@/lib/rate-limit'
 import { verifyAdminFromRequestParts } from '@/lib/admin-session-token'
+import { DEMO_READ_ONLY_MESSAGE, isBlockedInReadOnly, isDemoReadOnly } from '@/lib/demo-mode'
 
 function isAdminPagePath(pathname: string): boolean {
   return (
@@ -116,6 +117,14 @@ export async function middleware(request: NextRequest) {
       return NextResponse.json(
         { success: false, error: 'Request body too large' },
         { status: 413 }
+      )
+    }
+
+    // Public read-only demo: refuse writes before auth, so nothing touches the read-only disk.
+    if (isDemoReadOnly() && isBlockedInReadOnly(pathname, request.method)) {
+      return NextResponse.json(
+        { success: false, readOnly: true, error: DEMO_READ_ONLY_MESSAGE },
+        { status: 503, headers: { 'Retry-After': '86400' } }
       )
     }
 
