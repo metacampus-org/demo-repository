@@ -164,7 +164,7 @@ export default function UniversitySignupPage() {
       const result = await response.json()
 
       if (response.ok && result.success) {
-        setRequestId(result.requestId)
+        setRequestId(result.requestId ?? "")
         setIsSubmitted(true)
 
         toast({
@@ -210,10 +210,12 @@ export default function UniversitySignupPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="bg-card p-4 rounded-lg border border-border space-y-2">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Request ID</span>
-                  <span className="font-mono font-medium">{requestId}</span>
-                </div>
+                {requestId && (
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Request ID</span>
+                    <span className="font-mono font-medium">{requestId}</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">Institution</span>
                   <span className="font-medium">{formData.institutionName}</span>
