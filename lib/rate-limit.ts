@@ -62,13 +62,9 @@ export function rateLimit(
   };
 }
 
-/** Extract a best-effort client key from the request. */
+/** Rate-limit key for the global /api limiter. Same trusted IP rules as trustedClientIp(). */
 export function clientKey(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0].trim();
-  const realIp = request.headers.get('x-real-ip');
-  if (realIp) return realIp;
-  return 'unknown';
+  return trustedClientIp(request);
 }
 
 /**
