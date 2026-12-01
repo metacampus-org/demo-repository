@@ -91,3 +91,13 @@ metacampus-auth/.env*.local
 # Credentials and local npm cache (never commit)
 .git-credentials
 .npm/
+
+# Home-directory and machine files (never commit)
+.bash_history
+.ssh/
+.pm2/
+.config/
+.local/
+.gitconfig
+*.env
+!*.env.example
