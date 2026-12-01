@@ -1,5 +1,9 @@
 # Security and Risk Documentation
 
+## metaBADGES
+
+metaBADGES are permanent once issued. Withdrawal and eligibility decisions stay in institution systems.
+
 ## Resolved Vulnerabilities
 
 ### ws Denial of Service (DoS) Vulnerability - RESOLVED ✅
@@ -67,7 +71,7 @@
    # Prefer on-chain getSuperAdminAddress() as source of truth going forward
    ```
 5. **Store the private key** in cold storage / hardware wallet only. Document recovery location for the SCRUM lead.
-6. **Revoke old key** access: ensure it cannot sign; mark old address in this file as retired with date.
+6. **Retire the old key:** ensure it cannot sign; mark old address in this file as retired with date.
 7. **Verify:**
    ```bash
    curl -s http://localhost:3000/api/university-signups \
