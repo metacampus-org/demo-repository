@@ -56,15 +56,12 @@ export async function PUT(request: NextRequest, { params }: { params: { courseId
   }
 }
 
-export async function DELETE(request: NextRequest, { params }: { params: { courseId: string } }) {
-  try {
-    const auth = await requireAdminSession(request)
-    if (!auth.ok) return auth.response
-
-    // In production, this would delete from the database
-    return NextResponse.json({ message: "Course deleted successfully" })
-  } catch (error) {
-    console.error("Error deleting course:", error)
-    return NextResponse.json({ error: "Failed to delete course" }, { status: 500 })
-  }
+// Courses are never deleted (archive only, via /api/admin/courses/[id]/archive).
+export async function DELETE(request: NextRequest) {
+  const auth = await requireAdminSession(request)
+  if (!auth.ok) return auth.response
+  return NextResponse.json(
+    { error: "Courses cannot be deleted. Archive the course instead." },
+    { status: 405, headers: { Allow: "GET, PUT" } },
+  )
 }
