@@ -87,3 +87,7 @@ metacampus-auth/.env*.local
 
 # Secret-scanner cache (ggshield)
 .cache_ggshield
+
+# Credentials and local npm cache (never commit)
+.git-credentials
+.npm/
